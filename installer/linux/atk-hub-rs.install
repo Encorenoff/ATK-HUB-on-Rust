@@ -1,0 +1,12 @@
+post_install() {
+    udevadm control --reload-rules || true
+    printf '%s\n' 'Переподключите устройство ATK/VXE, чтобы применить права доступа.'
+}
+
+post_upgrade() {
+    post_install
+}
+
+post_remove() {
+    udevadm control --reload-rules || true
+}

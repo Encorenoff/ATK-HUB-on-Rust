@@ -1,0 +1,28 @@
+pkgname=atk-hub-rs
+pkgver=0.5.1
+pkgrel=1
+pkgdesc='ATK and VXE peripheral configuration utility'
+arch=('x86_64')
+options=('!lto')
+url='https://github.com/Encorenoff/ATK-HUB-on-Rust'
+license=('Apache-2.0')
+depends=('glibc' 'gcc-libs' 'systemd-libs' 'wayland' 'libxkbcommon' 'libglvnd')
+makedepends=('cargo' 'pkgconf')
+optdepends=('xdg-desktop-portal: file dialogs' 'zenity: file dialog fallback' 'libpulse: system audio controls')
+source=("atk-hub-rs-$pkgver.tar.gz")
+sha256sums=('SKIP')
+install=atk-hub-rs.install
+
+build() {
+    cd "$srcdir/atk-hub-rs-$pkgver"
+    cargo build --release --locked
+}
+
+package() {
+    cd "$srcdir/atk-hub-rs-$pkgver"
+    install -Dm755 target/release/atk-hub-rs "$pkgdir/usr/bin/atk-hub-rs"
+    install -Dm644 assets/app-icon.png "$pkgdir/usr/share/icons/hicolor/64x64/apps/atk-hub-rs.png"
+    install -Dm644 installer/linux/atk-hub-rs.desktop "$pkgdir/usr/share/applications/atk-hub-rs.desktop"
+    install -d "$pkgdir/usr/lib/udev/rules.d"
+    sh installer/linux/generate-udev-rules.sh > "$pkgdir/usr/lib/udev/rules.d/70-atk-hub-rs.rules"
+}

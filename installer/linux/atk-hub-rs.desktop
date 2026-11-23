@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ATK Hub Rust
+Comment=Configure ATK and VXE peripherals
+Exec=atk-hub-rs
+Icon=atk-hub-rs
+Terminal=false
+Categories=Settings;HardwareSettings;

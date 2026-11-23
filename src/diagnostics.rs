@@ -25,7 +25,11 @@ impl Journal {
         };
         log.record(
             "startup",
-            &format!("arch={} os=windows", std::env::consts::ARCH),
+            &format!(
+                "arch={} os={}",
+                std::env::consts::ARCH,
+                std::env::consts::OS
+            ),
         );
         log
     }

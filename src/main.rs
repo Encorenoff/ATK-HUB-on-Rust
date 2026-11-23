@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod analog;
 mod analog_pair;
@@ -28,6 +28,7 @@ mod nearlink;
 mod pairing;
 mod profiles;
 mod theme;
+#[cfg(windows)]
 mod thx;
 mod tools_page;
 mod vxe_screen;

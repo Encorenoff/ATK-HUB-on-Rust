@@ -410,8 +410,12 @@ impl App {
                         }
                     }
                 }
-                Event::GameResult(name, result) => {
-                    self.tools.game_result(name, &result);
+                Event::GameResult {
+                    name,
+                    result,
+                    manual,
+                } => {
+                    self.tools.game_result(name, &result, manual);
                     if let Ok(crate::game::Activation {
                         device,
                         changed: true,

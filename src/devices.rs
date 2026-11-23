@@ -295,8 +295,7 @@ pub fn scan() -> Result<Vec<Device>> {
         }
         fallback.push(device);
     }
-    // Windows exposes the vendor command and feature reports as separate
-    // collections. Deduplicate their paths without merging identical USB devices.
+    // Deduplicate collections on the same transport without merging identical devices.
     matched.sort_by_key(|(preferred, _)| !preferred);
     let mut transports = std::collections::HashSet::new();
     let mut found = Vec::new();
@@ -348,6 +347,7 @@ mod receiver_brand_tests {
     }
 }
 
+#[cfg(windows)]
 fn interface_key(path: &std::ffi::CStr) -> String {
     let literal = path.to_string_lossy().to_ascii_lowercase();
     let Some((hardware, remainder)) = literal.split_once("#").and_then(|(prefix, rest)| {
@@ -368,6 +368,11 @@ fn interface_key(path: &std::ffi::CStr) -> String {
         .rsplit_once('&')
         .map_or(instance, |(parent, _)| parent);
     format!("{prefix}#{hardware}#{instance}#{suffix}")
+}
+
+#[cfg(target_os = "linux")]
+fn interface_key(path: &std::ffi::CStr) -> CString {
+    path.to_owned()
 }
 
 pub fn mouse_macro(

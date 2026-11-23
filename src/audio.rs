@@ -1,6 +1,9 @@
 use crate::{devices::Result, hid_reports};
 use hidapi::HidDevice;
-use std::{ptr, time::Duration};
+#[cfg(windows)]
+use std::ptr;
+use std::time::Duration;
+#[cfg(windows)]
 use windows::Win32::{
     Media::Audio::{
         EDataFlow, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator,
@@ -26,12 +29,13 @@ pub struct Level {
     pub muted: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Endpoint {
     Output,
     Input,
 }
 
+#[cfg(windows)]
 impl Endpoint {
     fn flow(self) -> EDataFlow {
         match self {
@@ -43,8 +47,10 @@ impl Endpoint {
 
 pub type Mixer = [Result<Level>; 2];
 
+#[cfg(windows)]
 struct Com;
 
+#[cfg(windows)]
 impl Drop for Com {
     fn drop(&mut self) {
         // The worker initializes and releases COM on the same thread.
@@ -52,6 +58,7 @@ impl Drop for Com {
     }
 }
 
+#[cfg(windows)]
 pub fn mixer(change: Option<(Endpoint, Level, Level)>) -> Mixer {
     fn process(change: Option<(Endpoint, Level, Level)>) -> Result<Mixer> {
         // All COM interfaces are scoped inside the initialization guard.
@@ -90,6 +97,11 @@ pub fn mixer(change: Option<(Endpoint, Level, Level)>) -> Mixer {
     }
     process(change).unwrap_or_else(|error| [Err(error.clone()), Err(error)])
 }
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::mixer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Band {

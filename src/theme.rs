@@ -96,6 +96,7 @@ pub fn configure(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
+#[cfg(windows)]
 fn animations_enabled() -> bool {
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -118,6 +119,11 @@ fn animations_enabled() -> bool {
         ) != 0
             && enabled != 0
     }
+}
+
+#[cfg(target_os = "linux")]
+fn animations_enabled() -> bool {
+    true
 }
 
 fn semibold() -> FontFamily {
