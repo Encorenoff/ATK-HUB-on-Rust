@@ -1,0 +1,531 @@
+# ATK Hub 3.2.33 Windows HID catalog. VID PID usage-page usage role driver options label:CID,MID (optional)
+1A81	2075	FF01	0001	keyboard	gtech	-	ATK75 G
+1A81	207E	FF01	0001	keyboard	gtech	-	ATK68
+1A81	2082	FF01	0001	keyboard	gtech	-	ATK75 L
+1A81	2083	FF01	0001	keyboard	gtech	-	ATK68 L
+320F	5055	FF1C	0092	keyboard	evision	-	VXE V75 PRO|kafka108|SHENHE108|Acheron108|Acheron87|Kokomi 108|KAFKA 87|V87 Series|V75 Series|VXE75|VXE75 V2|VXE M75A HYBRID|V98pro|VGN V98pro V2|S99 Series|N75 PRO
+320F	5088	FF1C	0092	keyboard	evision	wireless	VXE V75 PRO 2.4G Dongle|kafka108|SHENHE108|Acheron108|Acheron87|Kokomi 108|KAFKA 87|V87 Series|V75 Series|VXE75|VXE75 V2|VXE V75 PRO|VXE M75A|V98pro 2.4G|V98pro 2.4g|V98pro|VGN V98pro V2 2.4G Dongle|N75 PRO|S99 Series
+3554	F502	FF04	0002	mouse	compx	-	ATK Dragonfly F1 PRO~2,104
+3554	F503	FF04	0002	receiver	compx	rgb	Mouse 1K Dongle
+3554	F505	FF04	0002	receiver	compx	rgb	Mouse 4K Dongle
+3554	F506	FF04	0002	mouse	compx	-	ATK Dragonfly F1 PRO MAX~2,105|ATK Dragonfly F1 MOBA~2,106|ATK Dragonfly F1 PRO MAX Elden~2,48|ATK Dragonfly F1 PRO MAX JOJO~2,52
+3554	F50A	FF04	0002	mouse	compx	-	ATK Dragonfly F1S~2,19|ATK Dragonfly Dragonfly F1S~2,20
+3554	F50B	FF04	0002	receiver	compx	rgb	Mouse 1K Dongle
+3554	F58A	FF04	0002	receiver	compx	rgb	Mouse 1K Dongle
+3554	F58C	FF04	0002	mouse	compx	-	VXE R1 PRO~2,8|VXE R1 PRO MAX~2,34
+3554	F58D	FF04	0002	receiver	compx	rgb	Mouse 4K Dongle
+3554	F58E	FF04	0002	receiver	compx	rgb	Mouse 1K Dongle
+3554	F58F	FF04	0002	mouse	compx	-	VXE R1SE~2,30|VXE R1SE+~2,116|VXE R1~2,12
+3554	FB12	FF04	0002	receiver	compx	rgb	VXE Mouse 1K Dongle
+373B	1005	FF01	0001	keyboard	gtech	-	ATK68 Air
+373B	1012	FF1C	0092	keyboard	evision	wireless	Z87  Series
+373B	1013	FF1C	0092	keyboard	evision	-	Z87  Series
+373B	1014	FF04	0002	mouse	compx	-	ATK F1 PRO~2,36
+373B	1015	FF04	0002	mouse	compx	-	ATK F1 PRO MAX~2,37
+373B	1016	FF04	0002	mouse	compx	-	ATK X1 PRO~2,38
+373B	1017	FF04	0002	mouse	compx	-	ATK X1 PRO MAX~2,39
+373B	1018	FF04	0002	mouse	compx	-	ATK Z1 PRO~2,40
+373B	1019	FF04	0002	mouse	compx	-	ATK Z1 PRO MAX~2,41
+373B	101A	FF04	0002	receiver	compx	rgb	ATK Mouse 1K Dongle
+373B	101B	FF04	0002	receiver	compx	rgb	ATK Mouse 8K Dongle
+373B	1022	FF1C	0092	keyboard	evision	-	YOGO Q75
+373B	1023	FF1C	0092	keyboard	evision	wireless	YOGO Q75
+373B	1028	FF1C	0092	keyboard	evision	-	VGN S87
+373B	1029	FF1C	0092	keyboard	evision	wireless	VGN S87
+373B	102E	FF04	0002	mouse	compx	-	ATK F1 Ultimate~2,42
+373B	102F	FF04	0002	mouse	compx	-	ATK X1 Ultra~2,43
+373B	1030	FF04	0002	mouse	compx	-	ATK FIERCE X~2,44
+373B	1031	FF04	0002	receiver	compx	rgb	ATK 8K Dongle Light Version
+373B	103C	FF04	0002	mouse	compx	-	ATK F1 Ultra~2,45
+373B	103D	FF04	0002	mouse	compx	-	ATK X1 Ultimate~2,46
+373B	103E	FF04	0002	mouse	compx	-	MAD R MAJOR~2,47
+373B	103F	FF04	0002	mouse	compx	-	MAD R~2,49
+373B	1040	FF04	0002	receiver	compx	-	MAD 8K Dongle
+373B	1044	FF60	0061	keyboard	duckbread	-	ATK RS7
+373B	1045	FF04	0002	mouse	compx	-	ATK F1 EXTREME~2,50
+373B	1048	FF60	0061	keyboard	duckbread	-	ATK68 V2 Pro
+373B	104A	FF04	0002	mouse	compx	-	ATK Z1 Ultra~2,53
+373B	104B	FF04	0002	mouse	compx	-	MAD R +~2,54
+373B	104C	FF04	0002	mouse	compx	-	MAD R MAJOR+~2,55
+373B	104D	FF04	0002	receiver	compx	rgb	MAD 1K Dongle
+373B	105B	FF04	0002	mouse	compx	-	ATK F1 LEVIATAN~2,56
+373B	105E	0001	0000	keyboard	arbiter	-	ATK68 V2
+373B	105F	FF1C	0092	keyboard	evision	-	ATK V100
+373B	1060	FF1C	0092	keyboard	evision	-	ATK V100 Pro
+373B	1065	FF04	0002	mouse	compx	-	VXE R1 NK~2,57
+373B	1066	FF04	0002	mouse	compx	-	VXE R1 NK~2,57
+373B	1067	FF04	0002	receiver	compx	rgb	R1 NK
+373B	1068	FF04	0002	receiver	compx	rgb	R1 NK
+373B	1069	FF04	0002	receiver	compx	rgb	R1 NK
+373B	106A	FF04	0002	receiver	compx	rgb	R1 NK
+373B	107C	000C	0001	headset	headset	-	ATK Mercury Ⅰ
+373B	1082	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	1084	FF04	0002	mouse	compx	-	VXE R1S+~2,63
+373B	1085	FF04	0002	receiver	compx	rgb	Wireless mouse 1k dongle
+373B	1086	FF04	0002	mouse	compx	-	ATK U2 MINI~2,64
+373B	1087	FF04	0002	mouse	compx	-	ATK U2 Ultimate~2,65
+373B	108B	FFB2	0001	mouse	nearlink	-	ATK X1 Nearlink 8k
+373B	108C	FFB2	0001	receiver	nearlink	-	ATK 8k Dongle Nearlink Version
+373B	108E	FF60	0061	keyboard	bityuan	-	ATK EDGE75
+373B	1090	FF60	0061	keyboard	bityuan	-	ATK EDGE75
+373B	109C	FF60	0061	keyboard	bityuan	-	ATK RS6
+373B	109D	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	109E	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	10AC	FF04	0002	mouse	compx	-	ATK U2 Ultra~2,66
+373B	10AF	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	10B0	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	10C2	0001	0000	keyboard	arbiter	-	ATK68 V2 S
+373B	10C7	FF04	0002	mouse	compx	-	VXE R1 NK~2,67
+373B	10C8	FF04	0002	mouse	compx	-	VXE R1 NK~2,67
+373B	10C9	FF04	0002	receiver	compx	rgb	NK Mouse Dongle
+373B	10CA	FF04	0002	receiver	compx	rgb	R1 NK
+373B	10CB	FF04	0002	receiver	compx	rgb	R1 NK
+373B	10CC	FF04	0002	receiver	compx	rgb	R1 NK
+373B	10D8	FF10	0001	mouse	holtek	-	ATK X1~1,1
+373B	10D9	FF1C	0092	keyboard	evision	-	TV88
+373B	10DA	FF1C	0092	keyboard	evision	wireless	TV88
+373B	10E7	FF04	0002	mouse	compx	-	VXE V3 NK~2,72
+373B	10E8	FF04	0002	mouse	compx	-	VXE V3 PRO NK~2,73
+373B	10E9	FF04	0002	mouse	compx	-	ATK X1 EXTREME~2,70
+373B	10EC	FF10	0001	mouse	holtek	-	ATK U2 Pro~2,1
+373B	10F0	FF10	0001	receiver	holtek	-	ATK Mouse 1K Dongle
+373B	10F1	FF10	0001	receiver	holtek	-	ATK Mouse 8K Dongle
+373B	10FB	FF10	0001	keylinker	keylinker	-	ATK AXE Pro
+373B	10FC	FF10	0001	keylinker	keylinker	-	ATK AXE
+373B	10FD	FF04	0002	mouse	compx	-	ATK Y9 PRO MAX~2,108
+373B	1106	FF04	0002	mouse	compx	-	ATK X1 S NK~2,76
+373B	1107	FF04	0002	mouse	compx	-	ATK X1 SE NK~2,77
+373B	110D	FF04	0002	mouse	compx	-	ATK U2 Plus NK~2,78
+373B	110E	FF04	0002	mouse	compx	-	ATK U2 NK~2,79
+373B	1112	FF60	0061	keyboard	bityuan	-	ATK68 V3
+373B	1114	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	1115	FF04	0002	mouse	compx	-	ATK A9 Plus NK~2,83
+373B	1116	FF04	0002	mouse	compx	-	ATK A9 NK~2,84
+373B	1117	FF04	0002	mouse	compx	-	ATK A9 Pro Max~2,85
+373B	1119	FF04	0002	mouse	compx	-	ATK A9 Ultra~2,87
+373B	111A	FF04	0002	receiver	compx	-	Wireless mouse -8K NANO dongle
+373B	111B	FF04	0002	receiver	compx	-	Wireless mouse -8K NANO dongle
+373B	111E	FF60	0061	keyboard	hfd87	-	ATK A87 PRO
+373B	111F	FF60	0061	keyboard	hfd87	-	ATK A87 PRO
+373B	112D	FF10	0001	mouse	holtek	-	ATK A9 Pro~2,2
+373B	1135	FF04	0002	mouse	compx	-	ATK A9 SE NK~2,88
+373B	113B	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	113C	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	113D	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	113E	FF04	0002	mouse	compx	-	ATK X1 Lite~2,89
+373B	113F	FF04	0002	mouse	compx	-	ATK X1E~2,90
+373B	1147	FFA0	0002	mouse	hechi	-	ATK A9 PRO MAX~0,0
+373B	1148	FFA0	0002	receiver	hechi	-	Mouse 1K Dongle
+373B	1149	FF04	0002	mouse	compx	-	ATK U2 SE NK~2,92
+373B	114A	FF04	0002	mouse	compx	-	DRAGONFLY F1 V2 Plus NK~2,93
+373B	114B	FF04	0002	mouse	compx	-	DRAGONFLY F1 V2 NK~2,94
+373B	114C	FF04	0002	mouse	compx	-	DRAGONFLY F1 V2 SE NK~2,95
+373B	114D	FF60	0061	keyboard	hfd98	-	ATK A98
+373B	114E	FF60	0061	keyboard	hfd98	-	ATK A98
+373B	1151	FF60	0061	keyboard	hfd98	-	ATK A98 Pro
+373B	1152	FF60	0061	keyboard	hfd98	-	ATK A98 Pro
+373B	1154	FF05	0001	mouse	bitmouse	-	ATK ZERO~1,1
+373B	1155	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-L1
+373B	1156	FFB2	0001	mouse	nearlink	-	ATK F1 Nearlink
+373B	1157	FF04	0002	mouse	compx	-	ATK A9~2,99
+373B	1158	FF04	0002	mouse	compx	-	ATK U2 Pro Max~2,100
+373B	1159	FF04	0002	receiver	compx	rgb	ATK 8K Dongle Light Version
+373B	115B	FF04	0002	mouse	compx	-	ATK Y9 Plus NK~2,96
+373B	115C	FF04	0002	mouse	compx	-	ATK Y9 NK~2,97
+373B	115D	FF04	0002	mouse	compx	-	ATK Y9 SE NK~2,98
+373B	115E	FF04	0002	receiver	compx	rgb	Wireless mouse 8k dongle
+373B	115F	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	1160	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	1161	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	1162	FF60	0061	keyboard	bityuan	-	ATK RS6
+373B	1163	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	1164	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	1168	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	1169	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	116A	FF60	0061	keyboard	bityuan	-	EDGE 63HE ULTIMATE
+373B	116B	FF60	0061	keyboard	bityuan	-	ATK68 V3
+373B	1174	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	1176	FF60	0061	keyboard	bityuan	-	ATK x QK Hex80
+373B	1177	FF60	0061	keyboard	bityuan	-	ATK x QK Hex80
+373B	1178	FF10	0001	receiver	holtek	-	ATK 8K Nano Dongle
+373B	1179	FFB2	0001	receiver	nearlink	-	ATK 8k Dongle Nearlink Version
+373B	118C	FF1C	0092	keyboard	evision	-	S99 Series
+373B	118D	FF1C	0092	keyboard	evision	wireless	S99 Series
+373B	118E	FF1C	0092	keyboard	evision	-	ATK S87
+373B	118F	FF1C	0092	keyboard	evision	wireless	ATK S87
+373B	1196	FFA0	0002	receiver	hechi	-	Mouse 8K Dongle
+373B	1197	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	1198	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	119A	FF60	0061	keyboard	bityuan	-	ATK68 RX
+373B	119B	FF60	0061	keyboard	evision2	-	YOGO 75 PRO
+373B	119C	FF60	0061	keyboard	evision2	-	YOGO 75
+373B	11A0	FF04	0002	mouse	compx	-	ATK A9 X~2,107
+373B	11A6	FF04	0002	mouse	compx	-	ATK Duckbill Ultra~1,2
+373B	11A7	FF04	0002	receiver	compx	rgb	ATK Mouse 8K Dongle
+373B	11A8	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11A9	FF04	0002	receiver	compx	-	Wireless mouse 4k dongle
+373B	11AA	FF04	0002	mouse	compx	-	ATK U2~2,109
+373B	11AB	FF04	0002	mouse	compx	-	DRAGONFLY F1 V2 PRO MAX~2,110
+373B	11AD	FF60	0061	keyboard	bityuan	-	ATK RS7 V2
+373B	11AE	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11AF	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11B0	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11B3	FF04	0002	receiver	compx	rgb	Flow 7
+373B	11B5	FFB2	0001	mouse	nearlink	-	ATK A9 Ultimate Nearlink
+373B	11B6	FF04	0002	mouse	compx	-	ATK A9 Ultimate~1,3
+373B	11B8	FF60	0061	keyboard	bityuan	-	RS6 SERIES
+373B	11B9	FF60	0061	keyboard	bityuan	-	ATK RS6 x FLEET18
+373B	11BA	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11C0	FF60	0061	keyboard	bityuan	-	ATK68 RX
+373B	11C1	FF60	0061	keyboard	bityuan	-	ATK68 RX
+373B	11C5	FF60	0061	keyboard	bityuan	-	ATK60 RX
+373B	11C6	FF60	0061	keyboard	bityuan	-	ATK60 RX
+373B	11C7	FF60	0061	keyboard	bityuan	-	ATK60 RX
+373B	11C8	FF04	0002	receiver	compx	rgb	Wireless mouse -8K TypeC dongle
+373B	11CA	000C	0001	headset	headset	-	ATK N9 Pro
+373B	11CB	000C	0001	headset	headset	-	ATK N9 Pro
+373B	11CC	FF04	0002	mouse	compx	-	ATK ZERO EX~1,4
+373B	11CD	FF04	0002	receiver	compx	-	Wireless mouse -8K TypeC dongle
+373B	11CE	FF04	0002	receiver	compx	rgb	Wireless mouse-8K NANO dongle
+373B	11CF	FF04	0002	mouse	compx	-	ATK Y9 Ultimate~1,5
+373B	11D0	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	11D2	FF04	0002	mouse	compx	-	VXE R1 UlTRA~2,114
+373B	11D6	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	11D8	FF04	0002	receiver	compx	-	Wireless mouse 8k dongle-H
+373B	11D9	FF04	0002	receiver	compx	-	Wireless mouse 8k dongle-L
+373B	11DA	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	11DB	FF05	0001	mouse	bitmouse	-	ATK A9 Pro Max 2.0 NK~2,1
+373B	11DC	FF05	0001	receiver	bitmouse	-	NK mouse 8K NANO dongle
+373B	11DD	FF04	0002	mouse	compx	-	ATK A9 Ultra Max 2.0~1,6
+373B	11DF	FF60	0061	keyboard	bityuan	-	ATK RS7 V2
+373B	11E0	FF60	0061	keyboard	bityuan	-	ATK RS7 Turbo
+373B	11E1	FF60	0061	keyboard	bityuan	-	ATK RS7 Turbo
+373B	11E3	FF04	0002	mouse	compx	-	ATK F1 EXTREME 2.0~1,7
+373B	11E4	FF04	0002	mouse	compx	-	ATK F1 Ultimate 2.0~1,8
+373B	11E5	FF04	0002	mouse	compx	-	ATK X1 EXTREME 2.0~1,9
+373B	11E6	FF60	0061	keyboard	bityuan	-	ATK68 V3
+373B	11E7	FF04	0002	mouse	compx	-	ATK X1 Ultimate 2.0~1,10
+373B	11E8	FF60	0061	keyboard	bityuan	-	ATK RS6
+373B	11E9	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	11EA	FF60	0061	keyboard	bityuan	-	ATK RS6
+373B	11EB	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra
+373B	11EC	FF04	0002	mouse	compx	-	ATK X1 Ultra Max 2.0~1,11
+373B	11ED	FF04	0002	mouse	compx	-	ATK F1 Ultra Max 2.0~1,12
+373B	11F0	FF04	0002	mouse	compx	-	ATK F1 LEVIATAN 2.0~1,13
+373B	11F2	FF04	0002	mouse	compx	-	ATK A9 Ultra Max 2.0 Tri-Mode~1,15
+373B	11F3	FF04	0002	mouse	compx	-	ATK A9 NB ULTRA~2,115
+373B	11F4	FF04	0002	receiver	compx	rgb	Wireless mouse -8K TOWER dongle
+373B	11F5	FF04	0002	mouse	compx	-	ATK U2 Ultimate 2.0~1,16
+373B	11F6	FF04	0002	mouse	compx	-	ATK U2 Mini 2.0~1,17
+373B	11F7	FF04	0002	mouse	compx	-	ATK U2 Ultra Max 2.0~1,18
+373B	11F9	FF04	0002	mouse	compx	-	VXE R1 Ultra~1,20
+373B	11FA	FF1C	0092	keyboard	evision	-	TV99
+373B	11FB	FF1C	0092	keyboard	evision	wireless	TV99
+373B	11FC	FF60	0061	keyboard	bityuan	-	ATK60 RX
+373B	11FD	FF04	0002	receiver	compx	-	Wireless mouse 8k NANO dongle-L
+373B	11FE	FF04	0002	receiver	compx	-	Wireless mouse 8k NANO dongle-L
+373B	11FF	FF60	0061	keyboard	evision2	wireless	YOGO 75 PRO
+373B	1200	FF60	0061	keyboard	evision2	wireless	YOGO 75
+373B	1201	FF04	0002	mouse	compx	-	ATK Z1 Ultimate 2.0~1,19
+373B	1203	000C	0001	headset	headset	-	ATK N9 Ultra
+373B	1204	000C	0001	headset	headset	-	ATK N9 Ultra
+373B	1206	FF60	0061	keyboard	bityuan	-	ATK EDGE75
+373B	1209	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	120A	FF04	0002	mouse	compx	-	ATK A9 Air~1,21
+373B	120B	FF04	0002	mouse	compx	-	ATK X1 EXTREME GT~1,22
+373B	120C	000C	0001	headset	ttgk	-	ATK Horizon
+373B	120D	FF04	0002	mouse	compx	-	ATK Ghost EXTREME~1,23
+373B	120E	FF04	0002	mouse	compx	-	ATK Ghost Ultimate~1,24
+373B	120F	FF60	0061	keyboard	bityuan	-	ATK RS6 +
+373B	1210	FF60	0061	keyboard	bityuan	-	ATK RS6 Ultra +
+373B	1211	FF05	0001	mouse	bitmouse	-	ATK A9 Ultimate 3.0~1,2
+373B	1213	FF05	0001	mouse	bitmouse	-	VXE V3 NK~2,5
+373B	1214	FF05	0001	mouse	bitmouse	-	VXE V3 PRO NK~2,6
+373B	1215	FF05	0001	mouse	bitmouse	-	VXE V3 Plus~2,7
+373B	1216	FF05	0001	receiver	bitmouse	-	NK mouse NANO dongle
+373B	121F	FF04	0002	mouse	compx	-	VXE R1 S NK~2,117
+373B	1220	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	1221	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	1222	FF05	0001	mouse	bitmouse	-	ATK A9 SE NK~2,2
+373B	1223	FF05	0001	mouse	bitmouse	-	ATK A9 2.0 NK~2,3
+373B	1224	FF05	0001	mouse	bitmouse	-	ATK A9 Plus NK~2,4
+373B	122B	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	122C	FF60	0061	keyboard	bityuan	-	Keyboard
+373B	1230	FF04	0002	mouse	compx	-	ATK Duckbill EXTREME~1,25
+373B	1231	FF60	0061	keyboard	hfd87	-	ATK A87 Ultra
+373B	123A	FF05	0001	mouse	bitmouse	-	ATK Ghost Ultimate~1,3
+373B	1241	FF60	0061	keyboard	bityuan2	-	ATK A87 Ultra
+373B	1242	FF60	0061	keyboard	bityuan2	-	ATK A87 Ultra 2.4G
+373B	1243	FF60	0061	keyboard	bityuan2	-	ATK A98 Ultra
+373B	1244	FF60	0061	keyboard	bityuan2	-	ATK A98 Ultra 2.4G
+373B	1245	FF04	0002	mouse	compx	-	ATK A9 NB~2,120
+373B	1246	FF04	0002	receiver	compx	rgb	Wireless mouse -1K TOWER dongle
+373B	1247	FF60	0061	keyboard	bityuan2	-	ATK V75X Ultra
+373B	1248	FF04	0002	mouse	compx	-	VXE X3~2,121
+373B	1249	FF04	0002	mouse	compx	-	VXE X3 Pro~2,122
+373B	124A	FF04	0002	mouse	compx	-	VXE X3 Turbo~2,123
+373B	124B	FF60	0061	keyboard	bityuan2	-	ATK V75X Ultra 2.4G
+373B	124C	FF05	0001	mouse	bitmouse	-	VXE R1 NK~2,8
+373B	124D	FF05	0001	mouse	bitmouse	-	VXE R1 S NK~2,9
+373B	124E	FF04	0002	mouse	compx	-	ATK ZERO~1,26
+373B	124F	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-L0
+373B	1250	FF60	0061	keyboard	bityuan	-	ATK x QK Hex80
+373B	1251	FF05	0001	mouse	bitmouse	-	ATK A9 Mini +~1,4
+373B	1254	FF60	0061	keyboard	bityuan2	-	ATK RS8 Neo
+373B	1255	FF60	0061	keyboard	bityuan2	-	ATK RS8 Neo 2.4G
+373B	1256	FF04	0002	mouse	compx	-	ATK A9 Mini~1,27
+373B	1257	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	1258	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	1259	FF60	0061	keyboard	bityuan	-	ATK RS6 Cube
+373B	125A	FF04	0002	mouse	compx	-	ATK A9 Mini~1,28
+373B	125B	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	125C	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	125D	FF60	0061	keyboard	bityuan	-	Velota 60 HE
+373B	1261	000C	0001	headset	bolutek	-	ATK N9 V2 Ultimate
+373B	1262	000C	0001	headset	bolutek	-	ATK N9 V2 Ultimate
+373B	1263	FF05	0001	mouse	bitmouse	-	ATK A9 Plus NK~2,13
+373B	1264	FF05	0001	mouse	bitmouse	-	ATK A9 Pro Max 2.0 NK~2,14
+373B	1266	FF04	0002	mouse	compx	-	ATK PHANTOM EXTREME~1,30
+373B	1267	FF60	0061	keyboard	bityuan	-	VELOTA FUZZY 60 V2
+373B	1268	FF05	0001	mouse	bitmouse	-	ATK A9 Mini~1,16
+373B	1269	FF04	0002	mouse	compx	-	ATK A9 Mini +~1,31
+373B	126A	FF60	0061	keyboard	bityuan	-	RS 63 Air
+373B	126B	FF60	0061	keyboard	bityuan	-	RS 63 Air
+373B	126C	FF04	0002	mouse	compx	-	ATK U2 Plus NK~2,124
+373B	126D	FF04	0002	mouse	compx	-	ATK U2 Pro Max~2,128
+373B	126E	FF04	0002	mouse	compx	-	ATK F1 Ultra Max 2.0~1,33
+373B	126F	FF04	0002	mouse	compx	-	ATK A9 Ultra Max 2.0~1,38
+373B	1270	FF04	0002	mouse	compx	-	ATK A9 Ultra Max 2.0 Tri-Mode~1,37
+373B	1271	FF04	0002	mouse	compx	-	VXE R1~2,127
+373B	1272	FF04	0002	mouse	compx	-	VXE R1 PRO~2,125
+373B	1273	FF04	0002	mouse	compx	-	VXE R1 PRO MAX~2,126
+373B	1274	FF04	0002	mouse	compx	-	ATK X1 Ultra Max 2.0~1,32
+373B	1278	FF04	0002	receiver	compx	-	Wireless mouse 8k dongle-L
+373B	1279	FF04	0002	receiver	compx	-	Wireless mouse 8k NANO dongle-L
+373B	127A	FF04	0002	receiver	compx	-	Wireless mouse 8k NANO dongle-L
+373B	127B	FF05	0001	mouse	bitmouse	-	VXE V3 PRO Max~2,15
+373B	127C	FF04	0002	mouse	compx	-	ATK X1 Air +~1,42
+373B	127E	FF04	0002	mouse	compx	-	ATK A9 Ultimate +~1,39
+373B	127F	FF04	0002	mouse	compx	-	ATK A9 Air +~1,40
+373B	1282	FF02	0002	mouse	waizowl	-	ATK Duckbill ELITE
+373B	1283	FF02	0002	receiver	waizowl	-	Wireless mouse 8k dongle-U
+373B	1285	FF04	0002	mouse	compx	-	ATK X1 EXTREME 2.0 +~1,45
+373B	1286	FF04	0002	mouse	compx	-	ATK X1 Ultimate 2.0 +~1,46
+373B	1287	FF05	0001	mouse	bitmouse	-	ATK A9 Ultimate +~1,9
+373B	1288	FF05	0001	mouse	bitmouse	-	ATK A9 Air +~1,6
+373B	1289	FF04	0002	mouse	compx	-	ATK ZERO EX +~1,47
+373B	128A	FF04	0002	mouse	compx	-	ATK Ghost EXTREME +~1,48
+373B	128B	FF04	0002	mouse	compx	-	ATK Ghost Ultimate +~1,49
+373B	128C	FF04	0002	mouse	compx	-	ATK U2 Ultimate 2.0 +~1,50
+373B	128D	FF04	0002	mouse	compx	-	ATK U2 Mini 2.0 +~1,51
+373B	128E	FF04	0002	mouse	compx	-	ATK A9 Mini +~1,52
+373B	128F	FF05	0001	mouse	bitmouse	-	ATK A9 Ultra Max 2.0 +~1,7
+373B	1290	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-M1
+373B	1291	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-M1
+373B	1292	FF04	0002	mouse	compx	-	ATK A9 Ultimate +~1,53
+373B	1293	FF04	0002	mouse	compx	-	ATK A9 Air +~1,54
+373B	1294	FF60	0061	keyboard	bityuan	-	RS6 Air Cyber
+373B	1295	FF60	0061	keyboard	bityuan	-	RS7 Air Cyber
+373B	1296	FF04	0002	mouse	compx	-	ATK PHANTOM ULTIMATE~1,55
+373B	1299	FF05	0001	mouse	bitmouse	-	ATK X1 SE Nearlink~2,16
+373B	129A	FF05	0001	mouse	bitmouse	-	VXE R1 PRO MAX 2.0 NK~2,17
+373B	129B	FF04	0002	mouse	compx	-	ATK F1 V3 EXTREME +~1,58
+373B	129C	FF04	0002	mouse	compx	-	ATK F1 Ultimate 2.0 +~1,59
+373B	129D	FF04	0002	mouse	compx	-	ATK F1 V3 LEVIATAN +~1,60
+373B	129E	FF05	0001	mouse	bitmouse	-	ATK ZERO +~8,1
+373B	129F	000C	0001	headset	headset	-	ATK Horizon
+373B	12A0	FF60	0061	keyboard	bityuan	-	ATK RS8 Air
+373B	12A1	FF60	0061	keyboard	bityuan	-	ATK RS8 Air
+373B	12A2	FF04	0002	mouse	compx	-	ATK X1 Air +~1,61
+373B	12A3	FF05	0001	mouse	bitmouse	-	Mouse~2,18
+373B	12A6	FF60	0061	keyboard	bityuan	-	VELOTA FUZZY 63
+373B	12A7	FF04	0002	mouse	compx	-	ATK F1 V3 ULTIMATE +~1,62
+373B	12A8	FF04	0002	mouse	compx	-	ATK F1 V3 ULTIMATE +~1,63
+373B	12A9	FF04	0002	mouse	compx	-	ATK F1 V3 ULTIMATE +~1,64
+373B	12AB	FF04	0002	mouse	compx	-	ATK A9 NB ULTRA +~2,129
+373B	12AC	FF60	0061	keyboard	bityuan	-	Hex80 V2
+373B	12AD	FF60	0061	keyboard	bityuan	-	VELOTA NOTHING 68
+373B	12AE	FF60	0061	keyboard	bityuan	-	VELOTA NOTHING 68
+373B	12AF	FF04	0002	mouse	compx	-	ATK Y9 Ultimate +~1,66
+373B	12AF	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-L
+373B	12B0	FF04	0002	mouse	compx	-	ATK Z1 Ultimate 2.0 +~1,67
+373B	12B1	FF05	0001	mouse	bitmouse	-	VXE R2 SE NK~2,19
+373B	12B3	FF04	0002	mouse	compx	-	ATK A9 Ultimate Silent~1,75
+373B	12B4	FF04	0002	mouse	compx	-	ATK X1 Ultimate 2.0 Silent~1,76
+373B	12B5	FF60	0061	keyboard	bityuan	-	Keyboard 60A
+373B	12BE	FF60	0061	keyboard	bityuan	-	Hex80 V2
+373B	12BF	FF04	0002	mouse	compx	-	VXE R1SE+ Silent~2,130
+373B	12C1	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	12C6	FF04	0002	mouse	compx	-	ATK A9 Wireless Charging~1,71
+373B	12CA	FF60	0061	keyboard	bityuan	-	ATK RS8 Air
+373B	12CB	FF60	0061	keyboard	bityuan	-	ATK RS8 Air
+373B	12CC	FF04	0002	receiver	compx	-	Wireless mouse 8k dongle-H
+373B	12CD	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-M1
+373B	12CE	FF05	0001	mouse	bitmouse	-	ATK PHANTOM ULTIMATE~1,10
+373B	12CF	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	12D0	FF05	0001	mouse	bitmouse	-	ATK A9 NB ULTRA~2,20
+373B	12D1	FF05	0001	receiver	bitmouse	-	Wireless mouse -8K TOWER dongle
+373B	12D2	FF05	0001	mouse	bitmouse	-	VXE V3 NK~2,21
+373B	12D3	000C	0001	headset	bolutek	-	ATK N9 V2 PRO
+373B	12D4	000C	0001	headset	bolutek	-	ATK N9 V2 PRO
+373B	12D5	000C	0001	headset	bolutek	-	ATK N9 V2 ULTRA
+373B	12D6	000C	0001	headset	bolutek	-	ATK N9 V2 ULTRA
+373B	12D7	FF04	0002	mouse	compx	-	Flow 7~2,131
+373B	12D8	FF05	0001	mouse	bitmouse	-	Mouse~1,11
+373B	12D9	FF05	0001	mouse	bitmouse	-	ATK X1 ULTIMATE 2.0+~1,12
+373B	12DA	FF04	0002	receiver	compx	rgb	ATK Wireless Charging dongle
+373B	12DC	FF05	0001	mouse	bitmouse	-	VXE R1 SE+~2,22
+373B	12DE	FF05	0001	mouse	bitmouse	-	ATK X1 Ultra Max 2.0 + Tri-Mode~1,13
+373B	12E1	FF05	0001	mouse	bitmouse	-	Mouse~2,23
+373B	12E3	FF05	0001	mouse	bitmouse	-	ATK U2 Plus NK~2,25
+373B	12E9	FF04	0002	receiver	compx	-	Wireless mouse 8k NANO dongle-M
+373B	12EA	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-G
+373B	12EB	FF60	0061	keyboard	bityuan	-	EDGE 60HE ULTIMATE
+373B	12EC	FF05	0001	mouse	bitmouse	-	ATK X1 Air+~1,14
+373B	12F0	FF60	0061	keyboard	bityuan	-	ATK RS6 Cube
+373B	12F1	FF05	0001	mouse	bitmouse	-	ATK A9 Ultimate +~1,15
+373B	12F5	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-M1
+373B	12F7	FF04	0002	mouse	compx	-	Mouse~1,80
+373B	12F9	FF04	0002	mouse	compx	-	Mouse~1,84
+373B	12FA	FF04	0002	mouse	compx	-	ATK F1 V3 ULTIMATE~1,85
+373B	12FB	FF04	0002	mouse	compx	-	Mouse~1,86
+373B	12FC	FF60	0061	keyboard	bityuan	-	VELOTA HALO 68
+373B	12FD	FF60	0061	keyboard	bityuan	-	VELOTA HALO 68
+373B	12FE	FF60	0061	keyboard	bityuan	-	ATK RS6 +
+373B	12FF	FF04	0002	mouse	compx	-	ATK X1 Ultra Max 2.0~1,87
+373B	1300	FF05	0001	mouse	bitmouse	-	ATK A9 Plus NK~2,26
+373B	1301	FF05	0001	mouse	bitmouse	-	ATK A9 Pro Max 2.0 NK~2,27
+373B	1302	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-O
+373B	1303	FF04	0002	receiver	compx	-	Wireless mouse 8k dongle-M
+373B	1304	FF05	0001	mouse	bitmouse	-	ATK F1 V3 ULTIMATE+~1,17
+373B	1305	FF05	0001	mouse	bitmouse	-	ATK A9 3.0 NK~2,29
+373B	1306	FF05	0001	mouse	bitmouse	-	VXE V3 PRO NK~2,30
+373B	1307	FF05	0001	mouse	bitmouse	-	ATK F1 V3 ULTRA MAX~1,19
+373B	1308	FF05	0001	mouse	bitmouse	-	ATK F1 V3 ULTIMATE+~1,18
+373B	130A	FF60	0061	keyboard	bityuan	-	ATK RS6 Air
+373B	130B	FF05	0001	mouse	bitmouse	-	Mouse~1,20
+373B	130E	FF05	0001	mouse	bitmouse	-	ATK X1 SE NK~2,33
+373B	130F	FF05	0001	mouse	bitmouse	-	ATK A9 SE 3.0 NK~2,32
+373B	1310	FF05	0001	mouse	bitmouse	-	VXE R1 S NK~2,31
+373B	1311	FF05	0001	mouse	bitmouse	-	VXE R1 NK~2,28
+373B	1312	FF05	0001	mouse	bitmouse	-	ATK PHANTOM ULTIMATE~1,21
+373B	1314	FF05	0001	mouse	bitmouse	-	ATK A9 Ultimate~1,22
+373B	1315	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-M1
+373B	1316	FF04	0002	mouse	compx	-	Mouse~1,88
+373B	1318	FF60	0061	keyboard	bityuan	-	ATK RS7 Air PIKACHU Edition
+373B	131A	FF04	0002	mouse	compx	-	ATK X1 S NK~2,132
+373B	1324	FF05	0001	mouse	bitmouse	-	Mouse~1,23
+373B	132A	FF04	0002	mouse	compx	-	ATK F1 V3 PIKACHU Edition~1,90
+373B	132B	FF04	0002	mouse	compx	-	MAD R~2,133
+373B	132C	FF60	0061	keyboard	bityuan	-	Keyboard
+373B	132D	FF60	0061	keyboard	bityuan	-	Keyboard
+373B	1330	FF60	0061	keyboard	bityuan	-	ATK RS6 V2
+373B	1331	FF05	0001	mouse	bitmouse	-	ATK ZERO + GENGAR EDITION~1,24
+373B	1332	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-G
+373B	1334	FF60	0061	keyboard	bityuan	-	Hex80 V2
+373B	1335	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	1336	FF60	0061	keyboard	bityuan	-	ATK RS7 V2 Ultra
+373B	1337	FF05	0001	mouse	bitmouse	-	ATK A9 Plus 3.0 NK~2,34
+373B	1338	FF05	0001	mouse	bitmouse	-	ATK A9 Pro Max 3.0 NK~2,35
+373B	1339	FF60	0061	keyboard	bityuan	-	ATK RS7 Air
+373B	133B	FF04	0002	mouse	compx	-	ATK A9 Mini SPRIGATITO Edition~1,91
+373B	133C	FF05	0001	mouse	bitmouse	-	Mouse~5,3
+373B	133D	FF05	0001	mouse	bitmouse	-	Mouse~2,36
+373B	133E	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-A1
+373B	133F	FF05	0001	receiver	bitmouse	-	NK mouse NANO dongle
+373B	1340	FF04	0002	mouse	compx	-	ATK A9 MAG~2,134
+373B	1341	FF04	0002	mouse	compx	-	ATK X1 MAG~2,135
+373B	1342	FF04	0002	receiver	compx	rgb	ATK Wireless Charging-S
+373B	1343	FF05	0001	mouse	bitmouse	-	ATK A9 Air~1,26
+373B	1344	FF05	0001	mouse	bitmouse	-	ATK F1 V3 ULTIMATE~1,27
+373B	1345	FF05	0001	mouse	bitmouse	-	ATK F1 V3 ULTIMATE+~1,28
+373B	1346	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-M1
+373B	1347	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-M1
+373B	1348	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k NANO dongle-M1
+373B	134B	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle
+373B	134C	FF05	0001	mouse	bitmouse	-	Mouse~2,37
+373B	134D	FF05	0001	mouse	bitmouse	-	ATK A9 SE 3.0 NK~2,39
+373B	134E	FF05	0001	mouse	bitmouse	-	ATK A9 3.0 NK~2,38
+373B	134F	FF05	0001	mouse	bitmouse	-	ATK A9 Plus 3.0 NK~2,40
+373B	1350	FF05	0001	mouse	bitmouse	-	ATK A9 Pro Max 3.0 NK~2,41
+373B	1351	FF60	0061	keyboard	bityuan	-	ATK RS8 Air GENGAR Edition
+373B	1352	FF60	0061	keyboard	bityuan	-	Keyboard
+373B	1357	FF05	0001	mouse	bitmouse	-	Mouse~1,30
+373B	1358	FF04	0002	mouse	compx	-	VXE R1SE+~2,136
+373B	1359	FF04	0002	mouse	compx	-	VXE R1SE+ Silent~2,137
+373B	135B	FF05	0001	mouse	bitmouse	-	VXE R1 S NK~2,44
+373B	135C	FF05	0001	mouse	bitmouse	-	VXE R1 NK~2,43
+373B	135D	FF05	0001	mouse	bitmouse	-	VXE V3 NK~2,45
+373B	135E	FF05	0001	mouse	bitmouse	-	Mouse~2,46
+373B	135F	FF60	0061	keyboard	bityuan	-	Keyboard 60A
+373B	1363	FF04	0002	mouse	compx	-	Mouse~1,92
+373B	1366	FF05	0001	mouse	bitmouse	-	VXE V3 Silent NK~2,48
+373B	1367	FF05	0001	mouse	bitmouse	-	VXE V3 Pro Silent NK~2,49
+373B	1368	FF05	0001	mouse	bitmouse	-	VXE R1 SE+~2,42
+373B	1369	FF05	0001	mouse	bitmouse	-	Mouse~2,47
+373B	1371	FF05	0001	mouse	bitmouse	-	Mouse~1,33
+373B	1374	FF05	0001	mouse	bitmouse	-	Mouse~1,34
+373B	1375	FF05	0001	receiver	bitmouse	-	Wireless mouse 8k dongle-O
+373B	137A	FF60	0061	keyboard	bityuan	-	Keyboard
+373B	3010	FF05	0001	monitor	monitor	-	ATK Prism Monitor 27
+373B	3028	FF05	0001	monitor	monitor	-	ATK Prism Monitor Pro 27
+373B	3045	FF05	0001	monitor	monitor	-	ATK Prism Monitor Ultra 32
+373B	305F	FF1C	0092	keyboard	evision	wireless	ATK V100
+373B	3060	FF1C	0092	keyboard	evision	wireless	ATK V100 Pro
+373B	3062	FF05	0001	monitor	monitor	-	ATK Prism Monitor ULTIMATE 32
+373B	3180	FF05	0001	monitor	monitor	-	ATK Horizon Monitor 34
+373B	3198	FF05	0001	monitor	monitor	-	ATK Horizon Monitor Pro 34
+373B	31B0	FF05	0001	monitor	monitor	-	ATK Horizon Monitor Ultra 34
+373B	3280	FF05	0001	monitor	monitor	-	ATK Nova Monitor 27
+373B	3298	FF05	0001	monitor	monitor	-	ATK Nova Monitor Pro 32
+373B	32B0	FF05	0001	monitor	monitor	-	ATK Nova Monitor ULTIMATE 32
+373B	4010	FF05	0001	monitor	monitor	-	ATK Slate Tablet 11
+373B	4028	FF05	0001	monitor	monitor	-	ATK Slate Tablet Pro 11
+373B	4045	FF05	0001	monitor	monitor	-	ATK Slate Tablet Air 11
+373B	4062	FF05	0001	monitor	monitor	-	ATK Slate Tablet Ultra 13
+373B	4180	FF05	0001	monitor	monitor	-	ATK Vertex Tablet 12.9
+373B	4198	FF05	0001	monitor	monitor	-	ATK Vertex Tablet Pro 12.9
+373B	41B0	FF05	0001	monitor	monitor	-	ATK Vertex Tablet Pro Max 13
+373B	41C8	FF05	0001	monitor	monitor	-	ATK Vertex Tablet ULTIMATE 14
+373B	4287	FF1C	0092	keyboard	evision	-	TV108
+373B	4288	FF1C	0092	keyboard	evision	wireless	TV108
+373B	5010	FF05	0001	monitor	monitor	-	ATK Blade Handheld
+373B	5028	FF05	0001	monitor	monitor	-	ATK Blade Handheld Pro
+373B	5045	FF05	0001	monitor	monitor	-	ATK Blade Handheld Ultra
+373B	5062	FF05	0001	monitor	monitor	-	ATK Blade Handheld ULTIMATE
+373B	5180	FF05	0001	monitor	monitor	-	ATK Titan Handheld Pro
+373B	5198	FF05	0001	monitor	monitor	-	ATK Titan Handheld Pro Max
+373B	51B0	FF05	0001	monitor	monitor	-	ATK Titan Handheld ULTIMATE
+373B	6010	FF05	0001	monitor	monitor	-	ATK Insight Glasses
+373B	6028	FF05	0001	monitor	monitor	-	ATK Insight Glasses Pro
+373B	6045	FF05	0001	monitor	monitor	-	ATK Insight Glasses Ultra
+373B	6062	FF05	0001	monitor	monitor	-	ATK Insight Glasses ULTIMATE
+373B	6180	FF05	0001	monitor	monitor	-	ATK Muse Glasses Pro
+373B	6198	FF05	0001	monitor	monitor	-	ATK Muse Glasses Pro Max
+373B	61B0	FF05	0001	monitor	monitor	-	ATK Muse Glasses ULTIMATE
+373B	7010	FF05	0001	monitor	monitor	-	ATK Harmony Speaker
+373B	7028	FF05	0001	monitor	monitor	-	ATK Harmony Speaker Pro
+373B	7045	FF05	0001	monitor	monitor	-	ATK Harmony Speaker Ultra
+373B	7180	FF05	0001	monitor	monitor	-	ATK Cadence Speaker Pro
+373B	7198	FF05	0001	monitor	monitor	-	ATK Cadence Speaker Pro Max
+373B	71B0	FF05	0001	monitor	monitor	-	ATK Cadence Speaker ULTIMATE
+373B	8010	FF05	0001	monitor	monitor	-	ATK Focus Webcam 1080P
+373B	8028	FF05	0001	monitor	monitor	-	ATK Focus Webcam Pro 2K
+373B	8045	FF05	0001	monitor	monitor	-	ATK Focus Webcam Ultra 4K
+373B	8180	FF05	0001	monitor	monitor	-	ATK Capture Webcam Pro 2K
+373B	8198	FF05	0001	monitor	monitor	-	ATK Capture Webcam Pro Max 4K
+373B	81B0	FF05	0001	monitor	monitor	-	ATK Capture Webcam ULTIMATE 4K
+373B	9010	FF05	0001	monitor	monitor	-	ATK Nexus Dock
+373B	9028	FF05	0001	monitor	monitor	-	ATK Nexus Dock Pro
+373B	9045	FF05	0001	monitor	monitor	-	ATK Nexus Dock Ultra
+373B	9180	FF05	0001	monitor	monitor	-	ATK Port Dock Pro
+373B	9198	FF05	0001	monitor	monitor	-	ATK Port Dock Pro Max
+373B	91B0	FF05	0001	monitor	monitor	-	ATK Port Dock ULTIMATE
+373B	A010	FF05	0001	monitor	monitor	-	ATK Vocal Microphone
+373B	A028	FF05	0001	monitor	monitor	-	ATK Vocal Microphone Pro
+373B	A045	FF05	0001	monitor	monitor	-	ATK Vocal Microphone Ultra
+373B	A180	FF05	0001	monitor	monitor	-	ATK Stage Microphone Pro
+373B	A198	FF05	0001	monitor	monitor	-	ATK Stage Microphone Pro Max
+373B	A1B0	FF05	0001	monitor	monitor	-	ATK Stage Microphone ULTIMATE
+413D	2131	FF10	0001	keylinker	keylinker	-	ATK AXE Pro
+413D	2134	FF10	0001	keylinker	keylinker	-	ATK AXE Pro
