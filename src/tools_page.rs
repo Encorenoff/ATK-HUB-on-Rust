@@ -1,3 +1,5 @@
+#[cfg(windows)]
+use crate::thx;
 use crate::{
     audio,
     catalog::Driver,
@@ -5,16 +7,17 @@ use crate::{
     devices::{self, Device, Result, UsbId},
     display, firmware, game, profiles,
     theme::{self, ERROR, MUTED, SAGE},
-    thx, vxe_screen,
+    vxe_screen,
     worker::{Event, Request},
 };
 use eframe::egui::{self, RichText, Ui};
+#[cfg(windows)]
+use std::{ffi::OsString, os::windows::ffi::OsStringExt};
 use std::{
-    ffi::OsString,
-    os::windows::ffi::OsStringExt,
     path::{Path, PathBuf},
     sync::mpsc::Sender,
 };
+#[cfg(windows)]
 use windows::{
     Win32::UI::{
         Controls::Dialogs::{
@@ -81,6 +84,7 @@ pub struct Tools {
     mixer_draft: [Option<audio::Level>; 2],
     headset_product: Option<u16>,
     headset: Option<audio::Headset>,
+    #[cfg(windows)]
     thx_status: Option<(u16, thx::Status)>,
     band_index: usize,
     bands: Option<[audio::Band; 10]>,
@@ -174,6 +178,7 @@ impl Tools {
             Event::Flashed(result) => {
                 self.notice = Some(result.map(|message| self.firmware_message = Some(message)));
             }
+            #[cfg(windows)]
             Event::Thx(product, result) => {
                 self.thx_status = None;
                 self.notice = Some(result.map(|status| self.thx_status = Some((product, status))));
@@ -230,7 +235,10 @@ impl Tools {
         self.hardware_writing = false;
     }
 
-    pub fn game_result(&mut self, name: String, result: &Result<game::Activation>) {
+    pub fn game_result(&mut self, name: String, result: &Result<game::Activation>, manual: bool) {
+        if manual {
+            self.busy = false;
+        }
         self.game_result = Some(match result {
             Ok(activation) => {
                 if activation.changed && self.headset_product == Some(activation.device.product) {
@@ -302,10 +310,7 @@ impl Tools {
                 );
             }
             if theme::action(ui, "Выгрузить журнал", None, true, true).clicked()
-                && let Some(path) = file_dialog(
-                    "Выгрузить журнал",
-                    Some((w!("Журнал (*.log)\0*.log\0\0"), w!("log"))),
-                )
+                && let Some(path) = file_dialog("Выгрузить журнал", Some(("Журнал", "log")))
             {
                 self.log_exported = None;
                 return Some(Request::ExportLog(path));
@@ -695,7 +700,7 @@ impl Tools {
     ) -> Option<Request> {
         let mut request = card(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(theme::heading("Звук Windows", 21.0));
+                ui.label(theme::heading("Системный звук", 21.0));
                 theme::action(ui, "Обновить", Some(theme::Icon::Reload), false, true).clicked()
             })
             .inner
@@ -743,13 +748,18 @@ impl Tools {
         if headset.is_some() {
             request = headset;
         }
-        let thx = self
+        #[cfg(windows)]
+        if let Some(product) = self
             .headset_product
             .filter(|&product| thx::supported(product))
-            .and_then(|product| self.thx(ui, product));
-        request.or(thx)
+        {
+            let thx = self.thx(ui, product);
+            return request.or(thx);
+        }
+        request
     }
 
+    #[cfg(windows)]
     fn thx(&mut self, ui: &mut Ui, product: u16) -> Option<Request> {
         card(ui, |ui| {
             ui.label(theme::heading("THX Spatial Audio", 21.0));
@@ -1041,7 +1051,16 @@ impl Tools {
     fn games(&mut self, ui: &mut Ui, devices: &[Device]) -> Option<Request> {
         card(ui, |ui| {
             ui.label(theme::heading("Профиль для активной игры", 21.0));
-            ui.label(RichText::new("ATK Hub применяет назначение, когда игра получает фокус. Оставьте Hub запущенным во время игры.").color(MUTED));
+            #[cfg(windows)]
+            let automatic = true;
+            #[cfg(target_os = "linux")]
+            let automatic = game::automatic_profiles_available();
+            let hint = if automatic {
+                "ATK Hub применяет назначение, когда игра получает фокус. Оставьте Hub запущенным во время игры."
+            } else {
+                "В этой сессии профиль можно активировать кнопкой «Применить». Автоматическое переключение доступно в X11."
+            };
+            ui.label(RichText::new(hint).color(MUTED));
             if let Some(result) = &self.game_result {
                 match result {
                     Ok(text) => ui.label(RichText::new(text).color(SAGE)),
@@ -1070,7 +1089,7 @@ impl Tools {
                 {
                     self.game_product = Some(choices[0].id());
                 }
-                file_field(ui, &mut self.game_path, "Полный путь к EXE игры");
+                file_field(ui, &mut self.game_path, game::EXECUTABLE_HINT);
                 let old = self.game_product;
                 let name = choices
                     .iter()
@@ -1148,6 +1167,11 @@ impl Tools {
                     ))
                     .on_hover_text(binding.executable.display().to_string());
                     ui.label(format!("{name} · {profile}"));
+                    #[cfg(target_os = "linux")]
+                    if theme::action(ui, "Применить", None, false, device.is_some()).clicked()
+                    {
+                        request = Some(Request::ApplyGame(binding.clone()));
+                    }
                     if theme::action(ui, "Удалить", None, false, true).clicked() {
                         let mut bindings = self.games.clone();
                         bindings.remove(index);
@@ -1205,20 +1229,34 @@ pub(crate) fn choose_file(hint: &str) -> Option<PathBuf> {
 fn save_profile_file() -> Option<PathBuf> {
     file_dialog(
         "Сохранить профиль устройства",
-        Some((w!("Профиль ATK Hub Rust (*.json)\0*.json\0\0"), w!("json"))),
+        Some(("Профиль ATK Hub Rust", "json")),
     )
 }
 
-fn file_dialog(hint: &str, save: Option<(PCWSTR, PCWSTR)>) -> Option<PathBuf> {
+#[cfg(windows)]
+fn file_dialog(hint: &str, save: Option<(&str, &str)>) -> Option<PathBuf> {
     let mut path = vec![0_u16; 32768];
     let title: Vec<_> = hint.encode_utf16().chain([0]).collect();
+    let save_filter: Option<Vec<_>> = save.map(|(label, extension)| {
+        format!("{label} (*.{extension})\0*.{extension}\0\0")
+            .encode_utf16()
+            .collect()
+    });
+    let extension: Option<Vec<_>> =
+        save.map(|(_, extension)| extension.encode_utf16().chain([0]).collect());
     // The dialog uses the title and output buffer only during this call.
     let selected = unsafe {
         let mut dialog = OPENFILENAMEW {
             lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
             hwndOwner: GetActiveWindow(),
-            lpstrFilter: save.map_or(w!("Все файлы\0*.*\0\0"), |(filter, _)| filter),
-            lpstrDefExt: save.map_or(PCWSTR::null(), |(_, extension)| extension),
+            lpstrFilter: save_filter
+                .as_ref()
+                .map_or(w!("Все файлы\0*.*\0\0"), |filter| {
+                    PCWSTR(filter.as_ptr())
+                }),
+            lpstrDefExt: extension
+                .as_ref()
+                .map_or(PCWSTR::null(), |extension| PCWSTR(extension.as_ptr())),
             lpstrTitle: PCWSTR(title.as_ptr()),
             lpstrFile: PWSTR(path.as_mut_ptr()),
             nMaxFile: path.len() as u32,
@@ -1246,6 +1284,19 @@ fn file_dialog(hint: &str, save: Option<(PCWSTR, PCWSTR)>) -> Option<PathBuf> {
             .unwrap_or(path.len());
         PathBuf::from(OsString::from_wide(&path[..end]))
     })
+}
+
+#[cfg(target_os = "linux")]
+fn file_dialog(hint: &str, save: Option<(&str, &str)>) -> Option<PathBuf> {
+    let dialog = rfd::FileDialog::new().set_title(hint);
+    if let Some((label, extension)) = save {
+        dialog
+            .add_filter(label, &[extension])
+            .set_file_name(format!("atk-hub.{extension}"))
+            .save_file()
+    } else {
+        dialog.pick_file()
+    }
 }
 
 fn device_picker(ui: &mut Ui, id: &str, devices: &[&Device], product: &mut Option<u16>) {

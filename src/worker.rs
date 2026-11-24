@@ -1,8 +1,10 @@
+#[cfg(windows)]
+use crate::thx;
 use crate::{
     analog, analog_pair, audio, custom_light,
     devices::{self, Change, Device, Result, Snapshot},
     diagnostics::{Journal, outcome},
-    display, firmware, firmware_bitmouse, game, mouse_macros, pairing, profiles, thx, vxe_screen,
+    display, firmware, firmware_bitmouse, game, mouse_macros, pairing, profiles, vxe_screen,
 };
 use eframe::egui::Context;
 use std::{
@@ -28,9 +30,12 @@ pub enum Request {
     Mixer(Option<(audio::Endpoint, audio::Level, audio::Level)>),
     Firmware(PathBuf),
     Flash(Device, PathBuf, [u8; 32]),
+    #[cfg(windows)]
     Thx(u16, thx::Command),
     ExportLog(PathBuf),
     SaveGames(Vec<game::Binding>),
+    #[cfg(target_os = "linux")]
+    ApplyGame(game::Binding),
 }
 
 pub type ProfileSnapshot = (u8, Option<Box<Result<Snapshot>>>);
@@ -57,11 +62,16 @@ pub enum Event {
     Firmware(Result<firmware::Package>),
     FirmwareProgress(u8),
     Flashed(Result<String>),
+    #[cfg(windows)]
     Thx(u16, Result<thx::Status>),
     LogExported(Result<PathBuf>),
     Games(Result<Vec<game::Binding>>),
     GamesSaved(Result<Vec<game::Binding>>),
-    GameResult(String, Result<game::Activation>),
+    GameResult {
+        name: String,
+        result: Result<game::Activation>,
+        manual: bool,
+    },
 }
 
 pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
@@ -138,11 +148,16 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                             .to_string_lossy()
                             .into_owned();
                         let result = game::install(binding, devices);
-                        journal.record("game-profiles.apply", outcome(&result));
                         if result.is_ok() {
                             applied.push(binding.id());
                         }
-                        if !send(Event::GameResult(label, result)) {
+                        let event = Event::GameResult {
+                            name: label,
+                            result,
+                            manual: false,
+                        };
+                        record_event(&mut journal, &event);
+                        if !send(event) {
                             return;
                         }
                     }
@@ -229,6 +244,7 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                         },
                     ))
                 }
+                #[cfg(windows)]
                 Ok(Request::Thx(product, command)) => {
                     Event::Thx(product, thx::run(product, command))
                 }
@@ -245,6 +261,21 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                     });
                     Event::GamesSaved(result)
                 }
+                #[cfg(target_os = "linux")]
+                Ok(Request::ApplyGame(binding)) => Event::GameResult {
+                    name: binding
+                        .executable
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into(),
+                    result: match last_result.as_ref() {
+                        Some(Ok(devices)) => game::install(&binding, devices),
+                        Some(Err(error)) => Err(error.clone()),
+                        None => Err("Список устройств ещё недоступен".into()),
+                    },
+                    manual: true,
+                },
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => break,
             };
@@ -281,9 +312,11 @@ fn record_event(journal: &mut Journal, event: &Event) {
         Event::Audio(result) => ("audio.device", outcome(result), None),
         Event::Firmware(result) => ("firmware.inspect", outcome(result), None),
         Event::Flashed(result) => ("firmware.write", outcome(result), None),
+        #[cfg(windows)]
         Event::Thx(_, result) => ("audio.thx", outcome(result), None),
         Event::LogExported(result) => ("diagnostics.export", outcome(result), None),
         Event::GamesSaved(result) => ("game-profiles.save", outcome(result), None),
+        Event::GameResult { result, .. } => ("game-profiles.apply", outcome(result), None),
         _ => return,
     };
     let details = device.map_or_else(

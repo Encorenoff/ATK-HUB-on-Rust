@@ -59,17 +59,7 @@ pub fn run(device: &Device, command: Command, mut progress: impl FnMut(u8)) -> R
                 }
             }
         }
-        // The display uses packed BCD calendar fields from local Windows time.
-        let time = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-        let fields = [
-            time.wSecond,
-            time.wMinute,
-            time.wHour,
-            time.wDayOfWeek,
-            time.wDay,
-            time.wMonth,
-        ]
-        .map(bcd);
+        let fields = clock_fields()?.map(bcd);
         evision::exchange(hid, false, 6, fields.len(), 35, &fields)?;
         Ok::<(), String>(())
     })();
@@ -78,6 +68,40 @@ pub fn run(device: &Device, command: Command, mut progress: impl FnMut(u8)) -> R
     end?;
     progress(100);
     Ok(())
+}
+
+#[cfg(windows)]
+fn clock_fields() -> Result<[u16; 6]> {
+    let time = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    Ok([
+        time.wSecond,
+        time.wMinute,
+        time.wHour,
+        time.wDayOfWeek,
+        time.wDay,
+        time.wMonth,
+    ])
+}
+
+#[cfg(target_os = "linux")]
+fn clock_fields() -> Result<[u16; 6]> {
+    let mut time = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // localtime_r initializes the result on success and applies the local timezone.
+    let time = unsafe {
+        let now = libc::time(std::ptr::null_mut());
+        if now == -1 || libc::localtime_r(&now, time.as_mut_ptr()).is_null() {
+            return Err("Не удалось определить местное время".into());
+        }
+        time.assume_init()
+    };
+    Ok([
+        time.tm_sec as u16,
+        time.tm_min as u16,
+        time.tm_hour as u16,
+        time.tm_wday as u16,
+        time.tm_mday as u16,
+        (time.tm_mon + 1) as u16,
+    ])
 }
 
 fn encode(path: &Path) -> Result<Vec<u8>> {

@@ -62,12 +62,22 @@ pub fn largest_output(device: &HidDevice) -> Result<(u8, usize)> {
 
 pub fn open(product: u16, report: u8) -> Result<HidDevice> {
     let api = HidApi::new().map_err(|error| error.to_string())?;
+    let mut paths = std::collections::HashSet::new();
     let mut found = None;
+    let mut open_error = None;
     for info in api.device_list().filter(|info| {
         info.vendor_id() == crate::devices::ATK_VENDOR && info.product_id() == product
     }) {
-        let Ok(device) = info.open_device(&api) else {
+        // On Linux, several top-level collections can share the same hidraw node.
+        if !paths.insert(info.path()) {
             continue;
+        }
+        let device = match info.open_device(&api) {
+            Ok(device) => device,
+            Err(error) => {
+                open_error = Some(format!("{} ({error})", info.path().to_string_lossy()));
+                continue;
+            }
         };
         if supports_output(&device, report) {
             if found.is_some() {
@@ -77,7 +87,11 @@ pub fn open(product: u16, report: u8) -> Result<HidDevice> {
         }
     }
     found.ok_or_else(|| {
-        format!("Устройство не предоставило HID-отчёт {report}. Проверьте подключение.")
+        if let Some(error) = open_error {
+            format!("HID-отчёт {report} не найден. Не удалось открыть интерфейс {error}")
+        } else {
+            format!("Устройство не предоставило HID-отчёт {report}. Проверьте подключение.")
+        }
     })
 }
 
