@@ -102,18 +102,22 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Сопряжение мыши", 21.0));
+                ui.label(theme::heading("Сопряжение мыши", 19.0));
                 ui.label(
                     RichText::new(
                         "Переведите мышь в режим сопряжения 2,4 ГГц после запуска поиска.",
                     )
-                    .color(theme::MUTED),
+                    .size(13.0)
+                    .color(theme::TEXT_SECONDARY),
                 );
+                ui.add_space(6.0);
                 if let Some(cancel) = &self.pending {
                     ui.add(
                         egui::ProgressBar::new(f32::from(self.seconds) / 30.0)
+                            .fill(theme::ACCENT)
                             .text(format!("Осталось {} с", self.seconds)),
                     );
+                    ui.add_space(6.0);
                     if theme::action(
                         ui,
                         "Прекратить ожидание",
@@ -129,42 +133,47 @@ impl Editor {
                 }
                 if let Some(outcome) = &self.outcome {
                     match outcome {
-                        Outcome::Paired => ui.label(
-                            RichText::new("Приёмник подтвердил сопряжение").color(theme::SAGE),
-                        ),
-                        Outcome::Cancelled => {
-                            ui.label(RichText::new("Ожидание остановлено").color(theme::MUTED))
+                        Outcome::Paired => {
+                            theme::notice_banner(ui, false, "Приёмник подтвердил сопряжение")
                         }
-                    };
+                        Outcome::Cancelled => {
+                            ui.label(RichText::new("Ожидание остановлено").color(theme::TEXT_SECONDARY));
+                        }
+                    }
+                    ui.add_space(4.0);
                 }
                 if device.is_compx() {
-                    egui::ComboBox::from_id_salt("pair-model")
-                        .selected_text(
-                            self.model
-                                .map_or("Определить модель автоматически", |index| MODELS[index].0),
-                        )
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(
-                                &mut self.model,
-                                None,
-                                "Определить модель автоматически",
-                            );
-                            for (index, (name, [cid, mid])) in MODELS.iter().enumerate() {
+                    theme::setting_row(ui, "Модель мыши", None, |ui| {
+                        egui::ComboBox::from_id_salt("pair-model")
+                            .width(230.0)
+                            .selected_text(
+                                self.model
+                                    .map_or("Определить модель автоматически", |index| MODELS[index].0),
+                            )
+                            .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut self.model,
-                                    Some(index),
-                                    format!("{name} · {cid}:{mid}"),
+                                    None,
+                                    "Определить модель автоматически",
                                 );
-                            }
-                        });
+                                for (index, (name, [cid, mid])) in MODELS.iter().enumerate() {
+                                    ui.selectable_value(
+                                        &mut self.model,
+                                        Some(index),
+                                        format!("{name} · {cid}:{mid}"),
+                                    );
+                                }
+                            });
+                    });
                 } else if device.driver == Some(Driver::BitMouse) {
                     ui.label(
                         RichText::new("BitMouse заменяет прежнее сопряжение при запуске поиска.")
-                            .color(theme::MUTED),
+                            .size(13.0)
+                            .color(theme::TEXT_SECONDARY),
                     );
                 }
-                if !theme::action(ui, "Начать сопряжение", None, true, !busy).clicked()
-                {
+                theme::divider(ui);
+                if !theme::action(ui, "Начать сопряжение", None, true, !busy).clicked() {
                     return None;
                 }
                 let cancelled = Arc::new(AtomicBool::new(false));

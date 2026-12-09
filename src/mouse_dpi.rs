@@ -1,5 +1,5 @@
 use crate::{devices::Result, theme};
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke, StrokeKind, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sensor {
@@ -269,62 +269,130 @@ impl Editor {
         let config = match data {
             Ok(config) => config,
             Err(error) => {
-                ui.label(RichText::new(error).color(theme::ERROR));
+                theme::notice_banner(ui, true, error);
                 return None;
             }
         };
-        ui.label(theme::heading(config.model.name, 21.0));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::heading(config.model.name, 19.0));
+            theme::badge(
+                ui,
+                &format!("{}–{} DPI", config.model.min, config.model.max),
+                theme::TEXT_SECONDARY,
+                theme::INSET,
+                Some(theme::BORDER),
+            );
+        });
+        ui.add_space(6.0);
         let previous = self.selected;
         self.selected = self.selected.min(config.stages.len() - 1);
         ui.add_enabled_ui(!self.dirty(config), |ui| {
             ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                 for (index, stage) in config.stages.iter().enumerate() {
-                    ui.selectable_value(
-                        &mut self.selected,
-                        index,
-                        format!("{} · {}", index + 1, stage.x),
-                    )
-                    .on_hover_text(format!("X {} · Y {} DPI", stage.x, stage.y));
+                    let active = self.selected == index;
+                    let (rect, response) =
+                        ui.allocate_exact_size(egui::vec2(96.0, 54.0), egui::Sense::click());
+                    if ui.is_rect_visible(rect) {
+                        let fill = if active {
+                            theme::ACCENT_SUBTLE
+                        } else if response.hovered() {
+                            theme::CONTROL_HOVER
+                        } else {
+                            theme::INSET
+                        };
+                        let border = if active {
+                            Stroke::new(1.5_f32, theme::ACCENT)
+                        } else {
+                            Stroke::new(1.0_f32, theme::BORDER)
+                        };
+                        ui.painter()
+                            .rect(rect, 7, fill, border, StrokeKind::Inside);
+                        ui.painter().text(
+                            rect.left_top() + egui::vec2(10.0, 14.0),
+                            Align2::LEFT_CENTER,
+                            format!("#{}", index + 1),
+                            FontId::new(12.0, theme::semibold()),
+                            if active {
+                                theme::TEXT
+                            } else {
+                                theme::TEXT_SECONDARY
+                            },
+                        );
+                        let swatch = rect.right_top() + egui::vec2(-14.0, 14.0);
+                        ui.painter().circle_filled(
+                            swatch,
+                            4.5,
+                            Color32::from_rgb(stage.color[0], stage.color[1], stage.color[2]),
+                        );
+                        ui.painter()
+                            .circle_stroke(swatch, 4.5, Stroke::new(1.0_f32, theme::BORDER_STRONG));
+                        let dpi_text = if stage.x == stage.y {
+                            format!("{}", stage.x)
+                        } else {
+                            format!("{}/{}", stage.x, stage.y)
+                        };
+                        ui.painter().text(
+                            rect.left_top() + egui::vec2(10.0, 36.0),
+                            Align2::LEFT_CENTER,
+                            dpi_text,
+                            FontId::new(16.0, theme::semibold()),
+                            theme::TEXT,
+                        );
+                    }
+                    if response
+                        .on_hover_text(format!("X {} · Y {} DPI", stage.x, stage.y))
+                        .clicked()
+                    {
+                        self.selected = index;
+                    }
                 }
             });
         });
         if self.selected != previous {
             self.clear();
         }
+        theme::divider(ui);
         let saved = config.stages[self.selected];
         let draft = self.draft.get_or_insert(saved);
-        egui::Grid::new("dpi-values")
-            .num_columns(2)
-            .spacing([18.0, 8.0])
-            .show(ui, |ui| {
-                ui.label("DPI по X");
-                ui.add(
-                    egui::DragValue::new(&mut draft.x)
-                        .range(config.model.min..=config.model.max)
-                        .clamp_existing_to_range(false)
-                        .speed(10),
-                );
-                ui.end_row();
-                ui.label("DPI по Y");
-                ui.add(
-                    egui::DragValue::new(&mut draft.y)
-                        .range(config.model.min..=config.model.max)
-                        .clamp_existing_to_range(false)
-                        .speed(10),
-                );
-                ui.end_row();
-                ui.label("Цвет ступени");
-                ui.color_edit_button_srgb(&mut draft.color);
-                ui.end_row();
-            });
+        theme::setting_row(ui, "DPI по X", None, |ui| {
+            ui.add(
+                egui::DragValue::new(&mut draft.x)
+                    .range(config.model.min..=config.model.max)
+                    .clamp_existing_to_range(false)
+                    .speed(10),
+            );
+        });
+        theme::setting_row(ui, "DPI по Y", None, |ui| {
+            ui.add(
+                egui::DragValue::new(&mut draft.y)
+                    .range(config.model.min..=config.model.max)
+                    .clamp_existing_to_range(false)
+                    .speed(10),
+            );
+        });
+        theme::setting_row(ui, "Цвет индикатора", None, |ui| {
+            ui.color_edit_button_srgb(&mut draft.color);
+            ui.label(
+                RichText::new(format!(
+                    "#{:02X}{:02X}{:02X}",
+                    draft.color[0], draft.color[1], draft.color[2]
+                ))
+                .size(12.5)
+                .monospace()
+                .color(theme::TEXT_SECONDARY),
+            );
+        });
         let valid = if (draft.x, draft.y) == (saved.x, saved.y) {
             Ok(Vec::new())
         } else {
             config.model.encode(draft.x, draft.y)
         };
         if let Err(error) = &valid {
-            ui.label(RichText::new(error).color(theme::ERROR));
+            ui.add_space(4.0);
+            theme::notice_banner(ui, true, error);
         }
+        theme::divider(ui);
         ui.horizontal(|ui| {
             let changed = *draft != saved;
             let save = theme::action(

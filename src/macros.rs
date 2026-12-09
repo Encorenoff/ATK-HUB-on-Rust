@@ -210,7 +210,7 @@ impl Editor {
         let library = match data {
             Some(Ok(library)) => library,
             Some(Err(error)) => {
-                ui.label(RichText::new(error).color(theme::ERROR));
+                theme::notice_banner(ui, true, error);
                 return None;
             }
             None => return None,
@@ -218,22 +218,29 @@ impl Editor {
         let previous = self.index;
         self.index = self.index.min(library.slots.len().saturating_sub(1));
         ui.add_enabled_ui(!self.dirty(), |ui| {
-            egui::ComboBox::from_id_salt("macro-slot")
-                .selected_text(format!("Макрос M{}", self.index + 1))
-                .show_ui(ui, |ui| {
-                    for (index, slot) in library.slots.iter().enumerate() {
-                        let status = if slot.bytes.is_empty() {
-                            " · пусто"
-                        } else {
-                            ""
-                        };
-                        ui.selectable_value(
-                            &mut self.index,
-                            index,
-                            format!("M{}{status}", index + 1),
-                        );
-                    }
-                })
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Слот")
+                        .size(13.5)
+                        .color(theme::TEXT_SECONDARY),
+                );
+                egui::ComboBox::from_id_salt("macro-slot")
+                    .selected_text(format!("Макрос M{}", self.index + 1))
+                    .show_ui(ui, |ui| {
+                        for (index, slot) in library.slots.iter().enumerate() {
+                            let status = if slot.bytes.is_empty() {
+                                " · пусто"
+                            } else {
+                                ""
+                            };
+                            ui.selectable_value(
+                                &mut self.index,
+                                index,
+                                format!("M{}{status}", index + 1),
+                            );
+                        }
+                    });
+            });
         });
         if self.index != previous {
             self.clear();
@@ -245,34 +252,44 @@ impl Editor {
                 Ok(script) => script,
                 Err(error) => {
                     self.clear();
-                    ui.label(RichText::new(error).color(theme::ERROR));
+                    theme::notice_banner(ui, true, &error);
                     return None;
                 }
             };
             self.loaded = Some(slot.clone());
         }
-        ui.label(RichText::new("Одна команда на строку. A — нажатие, +A и -A — зажать и отпустить, wait 100 — пауза в мс.").color(theme::MUTED));
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(
+                "Одна команда на строку: A — нажатие, +A и -A — зажать и отпустить, wait 100 — пауза в мс.",
+            )
+            .size(12.5)
+            .color(theme::TEXT_SECONDARY),
+        );
+        ui.add_space(4.0);
         ui.add(
             egui::TextEdit::multiline(&mut self.script)
+                .code_editor()
                 .desired_width(f32::INFINITY)
-                .desired_rows(5),
+                .desired_rows(6),
         );
-        if let Some(script) = self
-            .lua
-            .show(ui, crate::lua_macro::Mode::Keyboard, |script| {
-                compile_script(script).map(|_| ())
-            })
+        if let Some(script) =
+            self.lua
+                .show(ui, crate::lua_macro::Mode::Keyboard, |script| {
+                    compile_script(script).map(|_| ())
+                })
         {
             self.script = script;
         }
         if slot.config[0] == 0 {
             ui.label(
                 RichText::new("Эта прошивка использует режим повтора по умолчанию.")
-                    .color(theme::MUTED),
+                    .size(12.5)
+                    .color(theme::TEXT_SECONDARY),
             );
         }
         ui.add_enabled_ui(slot.config[0] != 0, |ui| {
-            ui.horizontal_wrapped(|ui| {
+            theme::setting_row(ui, "Режим повтора", None, |ui| {
                 egui::ComboBox::from_id_salt("macro-mode")
                     .selected_text(MODES[usize::from(self.config[0] - 1)])
                     .show_ui(ui, |ui| {
@@ -280,9 +297,13 @@ impl Editor {
                             ui.selectable_value(&mut self.config[0], index as u8 + 1, *label);
                         }
                     });
-                ui.label("Повторы");
+                ui.label(
+                    RichText::new("Повторы")
+                        .size(13.0)
+                        .color(theme::TEXT_SECONDARY),
+                );
                 ui.add(egui::DragValue::new(&mut self.config[1]).range(1..=255));
-            })
+            });
         });
         let candidate = compile_script(&self.script).and_then(|bytes| {
             let config = if bytes.is_empty() || slot.config[0] == 0 {
@@ -299,8 +320,10 @@ impl Editor {
             Ok(change)
         });
         if let Err(error) = &candidate {
-            ui.label(RichText::new(error).color(theme::ERROR));
+            ui.add_space(4.0);
+            theme::notice_banner(ui, true, error);
         }
+        theme::divider(ui);
         ui.horizontal(|ui| {
             let allowed = candidate
                 .as_ref()

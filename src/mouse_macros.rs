@@ -238,7 +238,11 @@ impl Editor {
         }
         let original_slot = self.slot;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Слот");
+            ui.label(
+                RichText::new("Слот")
+                    .size(13.5)
+                    .color(theme::TEXT_SECONDARY),
+            );
             egui::ComboBox::from_id_salt("mouse-macro-slot")
                 .selected_text(format!("M{}", self.slot + 1))
                 .show_ui(ui, |ui| {
@@ -246,55 +250,83 @@ impl Editor {
                         ui.selectable_value(&mut self.slot, index, format!("M{}", index + 1));
                     }
                 });
-        });
-        if self.slot != original_slot {
-            self.loaded = None;
-        }
-        let Some(saved) = &self.loaded else {
-            return theme::action(ui, "Считать слот", Some(theme::Icon::Reload), true, true)
-                .clicked()
-                .then_some(Command::Read(self.slot));
-        };
-        ui.label(RichText::new("Одна команда на строку. Например, tap A 20, down mouse:back 50, up mouse:back 10 или scroll down 25. Последнее число — задержка в миллисекундах.").color(theme::MUTED));
-        ui.add(
-            egui::TextEdit::multiline(&mut self.script)
-                .desired_width(f32::INFINITY)
-                .desired_rows(5),
-        );
-        if let Some(script) = self.lua.show(ui, crate::lua_macro::Mode::Mouse, |script| {
-            parse(script).map(|_| ())
-        }) {
-            self.script = script;
-        }
-        let parsed = parse(&self.script);
-        if let Err(error) = &parsed {
-            ui.label(RichText::new(error).color(theme::ERROR));
-        }
-        let changed = parsed.as_ref().is_ok_and(|value| value != saved);
-        ui.horizontal_wrapped(|ui| {
-            let free = parsed
-                .as_ref()
-                .ok()
-                .map_or(0, |value| MAX_EVENTS - value.bytes.len() / 5);
-            if theme::action(ui, "Записать действия", None, false, free >= 2).clicked()
-            {
-                self.recording = Some(Recording::new(free));
+            if self.slot == original_slot && self.loaded.is_none() {
+                if theme::action_compact(ui, "Считать слот", Some(theme::Icon::Reload), true, true)
+                    .clicked()
+                {
+                    return Some(Command::Read(self.slot));
+                }
             }
-            let apply = theme::action(ui, "Записать слот", Some(theme::Icon::Check), true, changed)
-                .clicked();
-            if theme::action(ui, "Отменить", None, false, self.script != script(saved)).clicked()
-            {
-                self.script = script(saved);
-            }
-            if apply {
-                parsed
-                    .ok()
-                    .map(|value| Command::Write(self.slot, saved.clone(), value))
-            } else {
-                None
-            }
+            None
         })
         .inner
+        .or_else(|| {
+            if self.slot != original_slot {
+                self.loaded = None;
+            }
+            let saved = self.loaded.as_ref()?;
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("Одна команда на строку: tap A 20, down mouse:back 50, up mouse:back 10 или scroll down 25 (задержка в мс).")
+                    .size(12.5)
+                    .color(theme::TEXT_SECONDARY),
+            );
+            ui.add_space(4.0);
+            ui.add(
+                egui::TextEdit::multiline(&mut self.script)
+                    .code_editor()
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(6),
+            );
+            if let Some(script) =
+                self.lua
+                    .show(ui, crate::lua_macro::Mode::Mouse, |script| {
+                        parse(script).map(|_| ())
+                    })
+            {
+                self.script = script;
+            }
+            let parsed = parse(&self.script);
+            if let Err(error) = &parsed {
+                ui.add_space(4.0);
+                theme::notice_banner(ui, true, error);
+            }
+            let changed = parsed.as_ref().is_ok_and(|value| value != saved);
+            theme::divider(ui);
+            ui.horizontal_wrapped(|ui| {
+                let free = parsed
+                    .as_ref()
+                    .ok()
+                    .map_or(0, |value| MAX_EVENTS - value.bytes.len() / 5);
+                if theme::action(
+                    ui,
+                    "Записать действия",
+                    Some(theme::Icon::Record),
+                    false,
+                    free >= 2,
+                )
+                .clicked()
+                {
+                    self.recording = Some(Recording::new(free));
+                }
+                let apply =
+                    theme::action(ui, "Записать слот", Some(theme::Icon::Check), true, changed)
+                        .clicked();
+                if theme::action(ui, "Отменить", None, false, self.script != script(saved))
+                    .clicked()
+                {
+                    self.script = script(saved);
+                }
+                if apply {
+                    parsed
+                        .ok()
+                        .map(|value| Command::Write(self.slot, saved.clone(), value))
+                } else {
+                    None
+                }
+            })
+            .inner
+        })
     }
 }
 
@@ -314,26 +346,58 @@ impl Recording {
     }
 
     fn show(&mut self, ui: &mut Ui) -> bool {
-        ui.label(theme::heading("Запись макроса", 21.0));
-        ui.label("Нажимайте клавиши в окне. Щелчки и прокрутка записываются внутри поля.");
+        ui.horizontal(|ui| {
+            let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 20.0), egui::Sense::hover());
+            ui.painter().circle_filled(dot.center(), 4.5, theme::ERROR);
+            ui.label(theme::heading("Запись макроса", 19.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                theme::badge(
+                    ui,
+                    &format!("{} / {}", self.actions.len(), self.limit),
+                    theme::TEXT_SECONDARY,
+                    theme::INSET,
+                    Some(theme::BORDER),
+                );
+            });
+        });
+        ui.label(
+            RichText::new(
+                "Нажимайте клавиши в окне. Щелчки и прокрутка записываются внутри поля ниже. Esc завершает запись.",
+            )
+            .size(13.0)
+            .color(theme::TEXT_SECONDARY),
+        );
+        ui.add_space(4.0);
         let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), 76.0), egui::Sense::hover());
-        ui.painter().rect_filled(
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 82.0), egui::Sense::hover());
+        let border = if response.hovered() {
+            theme::ACCENT
+        } else {
+            theme::BORDER_STRONG
+        };
+        ui.painter().rect(
             rect,
-            12.0,
+            6,
             if response.hovered() {
                 theme::CONTROL
             } else {
-                theme::BASE
+                theme::INSET
             },
+            egui::Stroke::new(1.5_f32, border),
+            egui::StrokeKind::Inside,
         );
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "Поле записи кнопок мыши",
-            egui::FontId::proportional(16.0),
-            theme::SAGE,
+            "Поле захвата кнопок и прокрутки мыши",
+            egui::FontId::new(14.0, theme::semibold()),
+            if response.hovered() {
+                theme::TEXT
+            } else {
+                theme::TEXT_SECONDARY
+            },
         );
+        ui.add_space(6.0);
         let done =
             theme::action(ui, "Завершить запись", Some(theme::Icon::Check), true, true).clicked();
         let (focused, events, pointer) = ui.input(|input| {
@@ -404,11 +468,6 @@ impl Recording {
                 _ => {}
             }
         }
-        ui.label(format!(
-            "Записано действий: {} из {}",
-            self.actions.len(),
-            self.limit
-        ));
         self.actions.len() + self.held.len() >= self.limit
     }
 

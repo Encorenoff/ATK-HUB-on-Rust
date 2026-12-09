@@ -101,32 +101,34 @@ impl Editor {
                 Mode::Mouse => "tap(\"A\", 30), down(\"mouse:left\", 15), up(\"mouse:left\", 10), scroll(\"down\", 20)",
                 Mode::Keyboard => "tap(\"A\", 30), down(\"A\"), up(\"A\"), wait(100)",
             };
-            ui.label(RichText::new(hint).color(theme::MUTED).monospace());
+            ui.label(RichText::new(hint).size(12.5).color(theme::TEXT_SECONDARY).monospace());
             ui.add(egui::TextEdit::multiline(&mut self.source).code_editor().desired_rows(4).desired_width(f32::INFINITY));
             let mut compiled = None;
-            if theme::action(ui, "Открыть .lua", None, false, true).clicked()
-                && let Some(path) = crate::tools_page::choose_file("Открыть Lua-макрос")
-            {
-                use std::io::Read;
-                let mut text = String::new();
-                self.error = std::fs::File::open(path).and_then(|file| file.take(8193).read_to_string(&mut text))
-                    .map_err(|error| error.to_string()).and_then(|_| {
-                        if text.len() > 8192 { return Err("Сценарий Lua больше 8 КБ".into()); }
-                        self.source = text;
-                        Ok(())
-                    }).err();
-            }
-            if theme::action(ui, "Перенести в черновик", None, true, !self.source.trim().is_empty()).clicked() {
-                match compile(&self.source, mode).and_then(|text| validate(&text).map(|()| text)) {
-                    Ok(text) => {
-                        self.error = None;
-                        compiled = Some(text);
-                    }
-                    Err(error) => self.error = Some(error),
+            ui.horizontal_wrapped(|ui| {
+                if theme::action_compact(ui, "Открыть .lua", Some(theme::Icon::Folder), false, true).clicked()
+                    && let Some(path) = crate::tools_page::choose_file("Открыть Lua-макрос")
+                {
+                    use std::io::Read;
+                    let mut text = String::new();
+                    self.error = std::fs::File::open(path).and_then(|file| file.take(8193).read_to_string(&mut text))
+                        .map_err(|error| error.to_string()).and_then(|_| {
+                            if text.len() > 8192 { return Err("Сценарий Lua больше 8 КБ".into()); }
+                            self.source = text;
+                            Ok(())
+                        }).err();
                 }
-            }
+                if theme::action_compact(ui, "Перенести в черновик", Some(theme::Icon::Check), true, !self.source.trim().is_empty()).clicked() {
+                    match compile(&self.source, mode).and_then(|text| validate(&text).map(|()| text)) {
+                        Ok(text) => {
+                            self.error = None;
+                            compiled = Some(text);
+                        }
+                        Err(error) => self.error = Some(error),
+                    }
+                }
+            });
             if let Some(error) = &self.error {
-                ui.label(RichText::new(error).color(theme::ERROR));
+                theme::notice_banner(ui, true, error);
             }
             compiled
         }).body_returned.flatten()

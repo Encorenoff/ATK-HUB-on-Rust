@@ -2,9 +2,9 @@ use crate::{
     catalog::Driver,
     devices::{Device, Result, Session},
     keymap,
-    theme::{self, Icon, MUTED},
+    theme::{self, ACCENT, BORDER, BORDER_STRONG, Icon, INSET, TEXT_SECONDARY},
 };
-use eframe::egui::{self, Color32, RichText, Ui};
+use eframe::egui::{Color32, Margin, RichText, Sense, Ui};
 use std::{collections::BTreeMap, thread, time::Duration};
 
 const ROWS: u8 = 8;
@@ -216,53 +216,91 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Цвет отдельных клавиш", 21.0));
+                ui.label(theme::heading("Цвет отдельных клавиш", 19.0));
                 ui.label(
                     RichText::new("Рисунок отображается в режиме «Пользовательский рисунок».")
-                        .color(MUTED),
+                        .size(13.0)
+                        .color(TEXT_SECONDARY),
                 );
+                ui.add_space(4.0);
                 let pending = self.dirty();
-                if theme::action(ui, "Считать рисунок", Some(Icon::Reload), false, !pending)
+                if theme::action_compact(ui, "Считать рисунок", Some(Icon::Reload), false, !pending)
                     .clicked()
                 {
                     return Some(Command::Read);
                 }
                 let saved = self.colors.as_ref()?;
+                ui.add_space(6.0);
                 let mut selected_label = "";
-                keymap::key_grid(ui, a98, |ui, key, width| {
-                    let address = (key.row, key.column);
-                    let index = matrix_index(address.0, address.1);
-                    let selected = self.selected == Some(address);
-                    let [r, g, b] = if selected { self.draft } else { saved[index] };
-                    let text_color = if u16::from(r) * 3 + u16::from(g) * 6 + u16::from(b) > 1320 {
-                        Color32::BLACK
-                    } else {
-                        Color32::WHITE
-                    };
-                    let mut button = egui::Button::new(RichText::new(key.label).color(text_color))
-                        .fill(Color32::from_rgb(r, g, b))
-                        .min_size(egui::vec2(width, 29.0));
-                    if selected {
-                        button = button.stroke(egui::Stroke::new(2.0_f32, theme::SAGE));
-                    }
-                    if ui
-                        .add(button)
-                        .on_hover_text(format!("{} · #{r:02X}{g:02X}{b:02X}", key.label))
-                        .clicked()
-                        && !pending
-                    {
-                        self.selected = Some(address);
-                        self.draft = saved[index];
-                        selected_label = key.label;
-                    } else if selected {
-                        selected_label = key.label;
-                    }
-                });
+                theme::inset_panel()
+                    .inner_margin(Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        keymap::key_grid(ui, a98, |ui, key, width| {
+                            let address = (key.row, key.column);
+                            let index = matrix_index(address.0, address.1);
+                            let selected = self.selected == Some(address);
+                            let [r, g, b] = if selected { self.draft } else { saved[index] };
+                            let fill = Color32::from_rgb(r, g, b);
+                            let skirt = fill.lerp_to_gamma(Color32::BLACK, 0.45);
+                            let border = if selected {
+                                ACCENT
+                            } else if u16::from(r) + u16::from(g) + u16::from(b) < 48 {
+                                BORDER_STRONG
+                            } else {
+                                Color32::from_black_alpha(95)
+                            };
+                            let text_color =
+                                if u16::from(r) * 3 + u16::from(g) * 6 + u16::from(b) > 1320 {
+                                    Color32::BLACK
+                                } else {
+                                    Color32::WHITE
+                                };
+                            if theme::paint_keycap(
+                                ui,
+                                width,
+                                30.0,
+                                key.label,
+                                fill,
+                                skirt,
+                                border,
+                                text_color,
+                                false,
+                                Sense::click(),
+                            )
+                            .on_hover_text(format!("{} · #{r:02X}{g:02X}{b:02X}", key.label))
+                            .clicked()
+                                && !pending
+                            {
+                                self.selected = Some(address);
+                                self.draft = saved[index];
+                                selected_label = key.label;
+                            } else if selected {
+                                selected_label = key.label;
+                            }
+                        });
+                    });
                 let (row, column) = self.selected?;
                 let original = saved[matrix_index(row, column)];
+                theme::divider(ui);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(selected_label);
+                    theme::badge(
+                        ui,
+                        selected_label,
+                        theme::TEXT,
+                        INSET,
+                        Some(BORDER),
+                    );
                     ui.color_edit_button_srgb(&mut self.draft);
+                    ui.label(
+                        RichText::new(format!(
+                            "#{:02X}{:02X}{:02X}",
+                            self.draft[0], self.draft[1], self.draft[2]
+                        ))
+                        .size(13.0)
+                        .monospace()
+                        .color(TEXT_SECONDARY),
+                    );
                     let dirty = original != self.draft;
                     let apply =
                         theme::action(ui, "Применить", Some(Icon::Check), true, dirty).clicked();

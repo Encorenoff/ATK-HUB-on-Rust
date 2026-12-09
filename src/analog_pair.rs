@@ -162,10 +162,15 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Пары клавиш RS и SOCD", 21.0));
+                ui.label(theme::heading("Пары клавиш RS и SOCD", 19.0));
+                ui.add_space(4.0);
                 let before = self.slot;
                 ui.horizontal_wrapped(|ui| {
-                    ui.label("Слот основного слоя");
+                    ui.label(
+                        RichText::new("Слот основного слоя")
+                            .size(13.5)
+                            .color(theme::TEXT_SECONDARY),
+                    );
                     let dirty = self.dirty();
                     ui.add_enabled(
                         !dirty,
@@ -179,76 +184,84 @@ impl Editor {
                                     .map(f64::from)
                             }),
                     );
-                });
-                if self.slot != before {
-                    self.saved = None;
-                }
-                if theme::action(
-                    ui,
-                    "Считать пару",
-                    Some(theme::Icon::Reload),
-                    false,
-                    !self.dirty(),
-                )
-                .clicked()
-                {
-                    return Some(Command::Read(self.slot));
-                }
-                let slot = self.saved?;
-                if slot.pair().mode > 5 || (slot.pair().mode != 0 && slot.raw[17] != 0) {
-                    ui.label(
-                        RichText::new("В слоте настроен другой режим или слой.")
-                            .color(theme::MUTED),
-                    );
-                    return None;
-                }
-                egui::ComboBox::from_id_salt("magnetic-pair-mode")
-                    .selected_text(MODES[usize::from(self.draft.mode)].1)
-                    .show_ui(ui, |ui| {
-                        for &(mode, label) in MODES {
-                            ui.selectable_value(&mut self.draft.mode, mode, label);
-                        }
-                    });
-                if self.draft.mode != 0 {
-                    for (index, position) in [&mut self.draft.first, &mut self.draft.second]
-                        .into_iter()
-                        .enumerate()
-                    {
-                        ui.push_id(index, |ui| {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label(format!("Клавиша {}", index + 1));
-                                analog::dimension(ui, "row", "Ряд", &mut position[0], rows);
-                                analog::dimension(
-                                    ui,
-                                    "column",
-                                    "Столбец",
-                                    &mut position[1],
-                                    columns,
-                                );
-                            })
-                        });
+                    if self.slot != before {
+                        self.saved = None;
                     }
-                }
-                let dirty = self.dirty();
-                ui.horizontal_wrapped(|ui| {
-                    let valid = self.draft.mode == 0 || self.draft.first != self.draft.second;
-                    if theme::action(
+                    if theme::action_compact(
                         ui,
-                        "Применить",
-                        Some(theme::Icon::Check),
-                        true,
-                        dirty && valid,
+                        "Считать пару",
+                        Some(theme::Icon::Reload),
+                        false,
+                        !self.dirty(),
                     )
                     .clicked()
                     {
-                        return Some(Command::Apply(slot, self.draft));
-                    }
-                    if theme::action(ui, "Отменить", None, false, dirty).clicked() {
-                        self.draft = slot.pair();
+                        return Some(Command::Read(self.slot));
                     }
                     None
                 })
                 .inner
+                .or_else(|| {
+                    let slot = self.saved?;
+                    if slot.pair().mode > 5 || (slot.pair().mode != 0 && slot.raw[17] != 0) {
+                        ui.label(
+                            RichText::new("В слоте настроен другой режим или слой.")
+                                .color(theme::TEXT_SECONDARY),
+                        );
+                        return None;
+                    }
+                    theme::divider(ui);
+                    theme::setting_row(ui, "Режим пары", None, |ui| {
+                        egui::ComboBox::from_id_salt("magnetic-pair-mode")
+                            .width(210.0)
+                            .selected_text(MODES[usize::from(self.draft.mode)].1)
+                            .show_ui(ui, |ui| {
+                                for &(mode, label) in MODES {
+                                    ui.selectable_value(&mut self.draft.mode, mode, label);
+                                }
+                            });
+                    });
+                    if self.draft.mode != 0 {
+                        for (index, position) in [&mut self.draft.first, &mut self.draft.second]
+                            .into_iter()
+                            .enumerate()
+                        {
+                            ui.push_id(index, |ui| {
+                                theme::setting_row(ui, &format!("Клавиша {}", index + 1), None, |ui| {
+                                    analog::dimension(ui, "row", "Ряд", &mut position[0], rows);
+                                    analog::dimension(
+                                        ui,
+                                        "column",
+                                        "Столбец",
+                                        &mut position[1],
+                                        columns,
+                                    );
+                                });
+                            });
+                        }
+                    }
+                    let dirty = self.dirty();
+                    theme::divider(ui);
+                    ui.horizontal_wrapped(|ui| {
+                        let valid = self.draft.mode == 0 || self.draft.first != self.draft.second;
+                        if theme::action(
+                            ui,
+                            "Применить",
+                            Some(theme::Icon::Check),
+                            true,
+                            dirty && valid,
+                        )
+                        .clicked()
+                        {
+                            return Some(Command::Apply(slot, self.draft));
+                        }
+                        if theme::action(ui, "Отменить", None, false, dirty).clicked() {
+                            self.draft = slot.pair();
+                        }
+                        None
+                    })
+                    .inner
+                })
             })
             .inner
     }

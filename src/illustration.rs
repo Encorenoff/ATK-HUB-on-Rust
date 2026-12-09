@@ -3,10 +3,9 @@ use crate::{
     theme,
 };
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Rect, Shape, Stroke, StrokeKind, TextureHandle, Vec2,
-    epaint::{Mesh, Shadow},
+    self, Align2, Color32, FontId, Painter, Rect, Stroke, StrokeKind, TextureHandle,
+    epaint::Shadow,
 };
-use std::f32::consts::TAU;
 
 pub fn draw(
     painter: &Painter,
@@ -17,38 +16,45 @@ pub fn draw(
     primary: Option<&TextureHandle>,
     paired: Option<&TextureHandle>,
 ) {
+    theme::dot_grid(painter, rect, 16.0, theme::BORDER.gamma_multiply(0.6));
+
     let color =
         light.map(|light| Color32::from_rgb(light.color[0], light.color[1], light.color[2]));
-    let center = rect.center() + egui::vec2(0.0, 2.0);
-    aura(
-        painter,
-        center,
-        rect.size() * 0.52,
-        theme::MOSS.gamma_multiply(0.28),
-    );
-    if let Some(color) = color {
-        let strength = light.map_or(0.0, |value| {
-            0.18 + 0.30 * value.brightness.min(9) as f32 / 9.0
-        });
-        aura(
-            painter,
-            center + egui::vec2(0.0, 22.0),
-            rect.size() * egui::vec2(0.46, 0.40),
-            color.gamma_multiply(strength),
-        );
+    let mut main = rect.shrink2(egui::vec2(10.0, 10.0));
+    if light.is_some() {
+        main.max.y -= 8.0;
     }
-    let mut main = rect;
     if let Some(paired) = paired {
-        let split = rect.left() + rect.width() * 0.51;
-        main.max.x = split - 7.0;
-        let mut mouse = rect;
-        mouse.min.x = split + 7.0;
-        photo(painter, mouse, paired);
+        let split = rect.center().x;
+        painter.line_segment(
+            [
+                egui::pos2(split, rect.top() + 14.0),
+                egui::pos2(split, rect.bottom() - if light.is_some() { 18.0 } else { 14.0 }),
+            ],
+            Stroke::new(1.0_f32, theme::BORDER.gamma_multiply(0.75)),
+        );
+        let mut left = main;
+        left.max.x = split - 10.0;
+        let mut right = main;
+        right.min.x = split + 10.0;
+        main = left;
+        photo(painter, right, paired);
     }
     match (kind, primary) {
         (_, Some(image)) => photo(painter, main, image),
         (Kind::Receiver, None) => receiver(painter, main, color, brand),
-        (kind, None) => theme::icon(painter, main.center(), symbol(kind), theme::SAGE),
+        (kind, None) => theme::icon(painter, main.center(), symbol(kind), theme::TEXT_SECONDARY),
+    }
+
+    if let (Some(light), Some(color)) = (light, color) {
+        let strength = 0.28 + 0.72 * (light.brightness.min(9) as f32 / 9.0);
+        let bar_width = (rect.width() * 0.55).clamp(64.0, 220.0);
+        let bar_rect = Rect::from_center_size(
+            egui::pos2(rect.center().x, rect.bottom() - 8.0),
+            egui::vec2(bar_width, 3.5),
+        );
+        painter.rect_filled(bar_rect.expand(1.0), 2, theme::BG);
+        painter.rect_filled(bar_rect, 2, color.gamma_multiply(strength));
     }
 }
 
@@ -75,77 +81,65 @@ pub fn symbol(kind: Kind) -> theme::Icon {
     }
 }
 
-fn aura(painter: &Painter, center: egui::Pos2, radii: Vec2, color: Color32) {
-    let mut mesh = Mesh::default();
-    mesh.colored_vertex(center, color);
-    const STEPS: u32 = 40;
-    for (radius, alpha) in [(0.52, 0.48), (1.0, 0.0)] {
-        for step in 0..STEPS {
-            let angle = TAU * step as f32 / STEPS as f32;
-            let dir = egui::vec2(angle.cos(), angle.sin());
-            mesh.colored_vertex(center + radii * dir * radius, color.gamma_multiply(alpha));
-        }
-    }
-    for i in 0..STEPS {
-        let next = (i + 1) % STEPS;
-        mesh.add_triangle(0, 1 + i, 1 + next);
-        mesh.add_triangle(1 + i, 1 + STEPS + i, 1 + STEPS + next);
-        mesh.add_triangle(1 + i, 1 + STEPS + next, 1 + next);
-    }
-    painter.add(Shape::mesh(mesh));
-}
-
 fn receiver(painter: &Painter, rect: Rect, color: Option<Color32>, brand: Option<Brand>) {
     let scale = (rect.width() / 316.0).min(rect.height() / 144.0);
     let center = rect.center() - egui::vec2(20.0 * scale, 0.0);
     let area = |x: f32, y: f32, w: f32, h: f32| {
         Rect::from_center_size(center + egui::vec2(x, y) * scale, egui::vec2(w, h) * scale)
     };
-    let case = area(0.0, 0.0, 218.0, 103.0);
-    let plug = area(124.0, 0.0, 66.0, 60.0);
+    let case = area(0.0, 0.0, 218.0, 102.0);
+    let plug = area(124.0, 0.0, 66.0, 58.0);
     painter.add(
         Shadow {
-            offset: [0, 8],
-            blur: 18,
+            offset: [0, 6],
+            blur: 14,
             spread: 0,
-            color: Color32::from_black_alpha(110),
+            color: Color32::from_black_alpha(120),
         }
-        .as_shape(case.union(plug), 14),
+        .as_shape(case.union(plug), 12),
     );
-    theme::glass(
-        painter,
+
+    // Brushed metal USB-A connector
+    painter.rect(
         plug,
-        5,
-        Color32::from_rgb(177, 182, 167),
-        Color32::from_rgb(108, 117, 104),
-        theme::MOSS,
-    );
-    for y in [-12.0, 12.0] {
-        painter.rect_filled(area(143.0, y, 12.0, 8.0), 2, theme::SIDEBAR);
-    }
-    theme::glass(
-        painter,
-        case,
-        15,
-        Color32::from_rgb(63, 65, 57),
-        Color32::from_rgb(20, 23, 19),
-        Color32::from_rgb(111, 118, 102),
-    );
-    painter.rect_stroke(
-        case.shrink(6.0 * scale),
-        11,
-        Stroke::new(1.0_f32, theme::RIM),
+        4,
+        Color32::from_rgb(134, 140, 152),
+        Stroke::new(1.0_f32, theme::BORDER_STRONG),
         StrokeKind::Inside,
     );
+    for y in [-12.0, 12.0] {
+        painter.rect_filled(
+            area(143.0, y, 12.0, 8.0),
+            2,
+            Color32::from_rgb(22, 24, 27),
+        );
+    }
+
+    // Matte carbon-graphite dongle chassis
+    painter.rect(
+        case,
+        12,
+        Color32::from_rgb(38, 41, 48),
+        Stroke::new(1.0_f32, theme::BORDER_STRONG),
+        StrokeKind::Inside,
+    );
+    painter.rect(
+        case.shrink(6.0 * scale),
+        9,
+        Color32::from_rgb(23, 25, 29),
+        Stroke::new(1.0_f32, theme::BORDER),
+        StrokeKind::Inside,
+    );
+
     if let Some(brand) = brand {
         painter.text(
-            case.center(),
+            case.center() - egui::vec2(0.0, 4.0 * scale),
             Align2::CENTER_CENTER,
             brand.label(),
-            FontId::proportional(29.0 * scale),
+            FontId::new((26.0 * scale).max(10.0), theme::semibold()),
             theme::TEXT,
         );
     }
-    let led = area(0.0, 34.0, 44.0, 3.5);
-    painter.rect_filled(led, 2, color.unwrap_or(theme::RIM));
+    let led = area(0.0, 31.0, 46.0, 3.5);
+    painter.rect_filled(led, 2, color.unwrap_or(theme::BORDER_STRONG));
 }

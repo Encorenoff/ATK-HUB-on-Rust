@@ -1,9 +1,12 @@
 use crate::{
     devices::{Change, Result},
     macros::{self, Library},
-    theme::{self, CONTROL, MUTED, SAGE},
+    theme::{
+        self, ACCENT, ACCENT_PRESSED, ACCENT_SUBTLE, BORDER, BORDER_STRONG, CONTROL, OK, OK_BG,
+        TEXT, TEXT_SECONDARY,
+    },
 };
-use eframe::egui::{self, Color32, Key, RichText, Ui};
+use eframe::egui::{self, Color32, Frame, Key, Margin, RichText, Sense, Stroke, Ui};
 
 #[path = "keymap_layout.rs"]
 mod layout;
@@ -141,12 +144,26 @@ impl Editor {
         let mut result = None;
         theme::panel().show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.mode, Mode::Bindings, "Назначения");
-                ui.selectable_value(&mut self.mode, Mode::Macros, "Макросы");
-                ui.selectable_value(&mut self.mode, Mode::Tester, "Тест клавиш");
-            });
-            ui.add_space(6.0);
+            Frame::new()
+                .fill(theme::INSET)
+                .stroke(Stroke::new(1.0_f32, BORDER))
+                .corner_radius(6)
+                .inner_margin(Margin::same(3))
+                .show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+                        for (mode, label) in [
+                            (Mode::Bindings, "Назначения"),
+                            (Mode::Macros, "Макросы"),
+                            (Mode::Tester, "Тест клавиш"),
+                        ] {
+                            if theme::segmented_button(ui, self.mode == mode, label).clicked() {
+                                self.mode = mode;
+                            }
+                        }
+                    });
+                });
+            ui.add_space(8.0);
             match self.mode {
                 Mode::Tester => self.show_tester(ui, a98),
                 Mode::Macros => {
@@ -163,7 +180,7 @@ impl Editor {
                         result = self.show_bindings(ui, keymap, slots).map(Change::Key);
                     }
                     Some(Err(error)) => {
-                        ui.label(RichText::new(error).color(theme::ERROR));
+                        theme::notice_banner(ui, true, error);
                     }
                     None => {}
                 },
@@ -182,7 +199,7 @@ impl Editor {
         let pending = self.binding_dirty(keymap);
         ui.add_enabled_ui(!pending, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Слой").color(MUTED));
+                ui.label(RichText::new("Слой").size(13.5).color(TEXT_SECONDARY));
                 egui::ComboBox::from_id_salt("layout-layer")
                     .selected_text(LAYER_NAMES[usize::from(layer)])
                     .show_ui(ui, |ui| {
@@ -196,45 +213,60 @@ impl Editor {
             self.layer = layer;
             self.clear_edit();
         }
-        key_grid(ui, keymap.a98, |ui, key, width| {
-            let selected = self
-                .selected
-                .is_some_and(|active| (active.row, active.column) == (key.row, key.column));
-            let actual = keymap.get(layer, key);
-            let changed = actual != key.factory[usize::from(layer)];
-            let text = RichText::new(key.label).color(if changed || selected {
-                SAGE
-            } else {
-                theme::TEXT
+        ui.add_space(6.0);
+        theme::inset_panel()
+            .inner_margin(Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                key_grid(ui, keymap.a98, |ui, key, width| {
+                    let selected = self.selected.is_some_and(|active| {
+                        (active.row, active.column) == (key.row, key.column)
+                    });
+                    let actual = keymap.get(layer, key);
+                    let changed = actual != key.factory[usize::from(layer)];
+                    let (fill, skirt, border) = if selected {
+                        (ACCENT_SUBTLE, Color32::from_rgb(32, 18, 14), ACCENT)
+                    } else {
+                        (CONTROL, Color32::from_rgb(20, 22, 26), BORDER_STRONG)
+                    };
+                    if theme::paint_keycap(
+                        ui,
+                        width,
+                        30.0,
+                        key.label,
+                        fill,
+                        skirt,
+                        border,
+                        TEXT,
+                        changed,
+                        Sense::click(),
+                    )
+                    .on_hover_text(format!("{} → {}", key.label, binding_name(actual)))
+                    .clicked()
+                        && !selected
+                        && !pending
+                    {
+                        self.selected = Some(key);
+                        self.clear_edit();
+                    }
+                });
             });
-            if ui
-                .add(
-                    egui::Button::new(text)
-                        .selected(selected)
-                        .min_size(egui::vec2(width, 29.0)),
-                )
-                .on_hover_text(format!("{} → {}", key.label, binding_name(actual)))
-                .clicked()
-                && !selected
-                && !pending
-            {
-                self.selected = Some(key);
-                self.clear_edit();
-            }
-        });
+        ui.add_space(6.0);
         let Some(key) = self.selected else {
-            ui.label(RichText::new("Выберите клавишу, чтобы изменить её назначение.").color(MUTED));
+            ui.label(
+                RichText::new("Выберите клавишу на раскладке, чтобы изменить её назначение.")
+                    .size(13.0)
+                    .color(TEXT_SECONDARY),
+            );
             return None;
         };
-        ui.add_space(6.0);
-        ui.separator();
+        theme::divider(ui);
         let saved = keymap.get(layer, key);
         let binding = self.draft.get_or_insert(saved);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(theme::heading(format!("{} →", key.label), 18.0));
+        theme::setting_row(ui, &format!("Клавиша {}", key.label), None, |ui| {
             egui::ComboBox::from_id_salt("key-action")
                 .selected_text(binding_name(*binding))
-                .width(175.0)
+                .width(200.0)
                 .show_ui(ui, |ui| {
                     ui.selectable_value(binding, 0, "Отключена");
                     ui.selectable_value(binding, 1, "Прозрачная");
@@ -264,6 +296,7 @@ impl Editor {
                     }
                 });
         });
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
             let dirty = saved != *binding;
             let save =
@@ -307,31 +340,43 @@ impl Editor {
         if !ui.input(|input| input.focused) {
             self.pressed.clear();
         }
-        ui.label(RichText::new("Нажимайте клавиши при активном окне ATK Hub.").color(MUTED));
-        key_grid(ui, a98, |ui, key, width| {
-            let code = key.factory[0];
-            let pressed = self.pressed.contains(&code);
-            let tested = self.tested.contains(&code);
-            let fill = if pressed {
-                SAGE
-            } else if tested {
-                Color32::from_rgb(67, 89, 58)
-            } else {
-                CONTROL
-            };
-            ui.add(
-                egui::Button::new(RichText::new(key.label).color(if pressed {
-                    theme::BASE
-                } else {
-                    theme::TEXT
-                }))
-                .fill(fill)
-                .sense(egui::Sense::hover())
-                .min_size(egui::vec2(width, 29.0)),
-            );
-        });
-        if theme::action(ui, "Очистить тест", None, false, !self.tested.is_empty()).clicked()
-        {
+        ui.label(
+            RichText::new("Нажимайте клавиши при активном окне ATK Hub.")
+                .size(13.0)
+                .color(TEXT_SECONDARY),
+        );
+        ui.add_space(4.0);
+        theme::inset_panel()
+            .inner_margin(Margin::same(10))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                key_grid(ui, a98, |ui, key, width| {
+                    let code = key.factory[0];
+                    let pressed = self.pressed.contains(&code);
+                    let tested = self.tested.contains(&code);
+                    let (fill, skirt, border, ink) = if pressed {
+                        (ACCENT, ACCENT_PRESSED, ACCENT, Color32::WHITE)
+                    } else if tested {
+                        (OK_BG, Color32::from_rgb(16, 30, 22), OK, OK)
+                    } else {
+                        (CONTROL, Color32::from_rgb(20, 22, 26), BORDER_STRONG, TEXT)
+                    };
+                    theme::paint_keycap(
+                        ui,
+                        width,
+                        30.0,
+                        key.label,
+                        fill,
+                        skirt,
+                        border,
+                        ink,
+                        false,
+                        Sense::hover(),
+                    );
+                });
+            });
+        ui.add_space(6.0);
+        if theme::action(ui, "Очистить тест", None, false, !self.tested.is_empty()).clicked() {
             self.tested.clear();
             self.pressed.clear();
         }
@@ -344,12 +389,12 @@ pub(crate) fn key_grid(ui: &mut Ui, a98: bool, mut draw: impl FnMut(&mut Ui, Phy
         .iter()
         .map(|row| row.iter().map(|key| key.width + key.gap).sum::<f32>())
         .fold(0.0, f32::max);
-    let unit = ((ui.available_width() - 46.0) / widest).clamp(25.0, 37.0);
+    let unit = ((ui.available_width() - 28.0) / widest).clamp(25.0, 38.0);
     egui::ScrollArea::horizontal().show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
         for row in rows {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                ui.spacing_mut().button_padding.x = 3.0;
+                ui.spacing_mut().item_spacing.x = 2.5;
                 for &key in *row {
                     if key.gap > 0.0 {
                         ui.add_space(key.gap * unit);

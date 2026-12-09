@@ -3,7 +3,7 @@ use crate::{
     devices::{Device, Result, Session},
     theme,
 };
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke, StrokeKind, Ui};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Position {
@@ -318,11 +318,16 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Точка срабатывания и Rapid Trigger", 21.0));
+                ui.label(theme::heading("Точка срабатывания и Rapid Trigger", 19.0));
+                ui.add_space(4.0);
                 let previous = self.position;
                 let clicked = ui
                     .horizontal_wrapped(|ui| {
-                        ui.label("Позиция в матрице");
+                        ui.label(
+                            RichText::new("Позиция в матрице")
+                                .size(13.5)
+                                .color(theme::TEXT_SECONDARY),
+                        );
                         ui.add_enabled_ui(!self.dirty(), |ui| {
                             dimension(ui, "analog-row", "Ряд", &mut self.position.row, rows);
                             dimension(
@@ -333,7 +338,7 @@ impl Editor {
                                 columns,
                             );
                         });
-                        theme::action(
+                        theme::action_compact(
                             ui,
                             "Считать клавишу",
                             Some(theme::Icon::Reload),
@@ -355,16 +360,20 @@ impl Editor {
                         RichText::new(
                             "Выберите ряд и столбец. Нумерация соответствует аппаратной матрице.",
                         )
-                        .color(theme::MUTED),
+                        .size(13.0)
+                        .color(theme::TEXT_SECONDARY),
                     );
                     return None;
                 };
+                ui.add_space(6.0);
+                travel_diagram(ui, state, draft);
+                ui.add_space(6.0);
                 let editable = state.saved.mode <= 1;
                 ui.add_enabled_ui(editable, |ui| {
                     let draft = &mut draft.key;
-                    distance(ui, "Срабатывание", &mut draft.actuation, state.travel);
+                    distance(ui, "Точка срабатывания", &mut draft.actuation, state.travel);
                     let mut enabled = draft.mode == 1;
-                    if ui.checkbox(&mut enabled, "Rapid Trigger").changed() {
+                    if theme::toggle(ui, &mut enabled, "Rapid Trigger").changed() {
                         draft.mode = enabled.into();
                         if enabled {
                             if !state.rapid.permits(draft.press) {
@@ -381,8 +390,8 @@ impl Editor {
                     }
                 });
                 if let Some(zone) = &mut draft.dead_zone {
-                    ui.separator();
-                    ui.label(theme::heading("Мёртвые зоны клавиатуры", 17.0));
+                    theme::divider(ui);
+                    theme::section_label(ui, "МЁРТВЫЕ ЗОНЫ КЛАВИАТУРЫ");
                     distance(ui, "У верхней границы", &mut zone.top, state.rapid);
                     distance(ui, "У нижней границы", &mut zone.bottom, state.rapid);
                 }
@@ -392,9 +401,11 @@ impl Editor {
                     Ok(())
                 };
                 if let Err(error) = &validation {
-                    ui.label(RichText::new(error).color(theme::ERROR));
+                    ui.add_space(4.0);
+                    theme::notice_banner(ui, true, error);
                 }
                 let changed = draft != state.into();
+                theme::divider(ui);
                 let action = ui
                     .horizontal_wrapped(|ui| {
                         let save = theme::action(
@@ -437,9 +448,104 @@ pub(crate) fn dimension(ui: &mut Ui, id: &str, title: &str, value: &mut u8, coun
         });
 }
 
+fn travel_diagram(ui: &mut Ui, state: KeyState, draft: Draft) {
+    let width = ui.available_width().max(120.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 58.0), egui::Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let painter = ui.painter();
+    painter.rect(
+        rect,
+        6,
+        theme::INSET,
+        Stroke::new(1.0_f32, theme::BORDER),
+        StrokeKind::Inside,
+    );
+    let track = egui::Rect::from_min_max(
+        rect.min + egui::vec2(14.0, 26.0),
+        egui::pos2(rect.right() - 14.0, rect.top() + 38.0),
+    );
+    let max_travel = f32::from(state.travel.max.max(1));
+    let x_for = |val: u16| {
+        track.left() + (f32::from(val).clamp(0.0, max_travel) / max_travel) * track.width()
+    };
+
+    painter.rect_filled(track, 3, theme::CONTROL);
+
+    if let Some(zone) = draft.dead_zone {
+        if zone.top > 0 {
+            let top_end = x_for(zone.top);
+            painter.rect_filled(
+                egui::Rect::from_min_max(track.min, egui::pos2(top_end, track.bottom())),
+                2,
+                theme::WARN_BG,
+            );
+        }
+        if zone.bottom > 0 {
+            let bot_start = x_for(state.travel.max.saturating_sub(zone.bottom));
+            painter.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(bot_start, track.top()), track.max),
+                2,
+                theme::WARN_BG,
+            );
+        }
+    }
+
+    let act_x = x_for(draft.key.actuation);
+    if draft.key.mode == 1 {
+        let rt_left = x_for(draft.key.actuation.saturating_sub(draft.key.release));
+        let rt_right = x_for((draft.key.actuation.saturating_add(draft.key.press)).min(state.travel.max));
+        painter.rect_filled(
+            egui::Rect::from_min_max(
+                egui::pos2(rt_left, track.top()),
+                egui::pos2(rt_right, track.bottom()),
+            ),
+            2,
+            theme::OK.gamma_multiply(0.35),
+        );
+    }
+
+    painter.line_segment(
+        [
+            egui::pos2(act_x, track.top() - 4.0),
+            egui::pos2(act_x, track.bottom() + 4.0),
+        ],
+        Stroke::new(2.0_f32, theme::ACCENT),
+    );
+    painter.circle_filled(egui::pos2(act_x, track.center().y), 4.0, Color32::WHITE);
+    painter.circle_stroke(
+        egui::pos2(act_x, track.center().y),
+        4.0,
+        Stroke::new(1.5_f32, theme::ACCENT),
+    );
+
+    let font = FontId::new(11.5, theme::semibold());
+    painter.text(
+        egui::pos2(track.left(), rect.top() + 12.0),
+        Align2::LEFT_CENTER,
+        "0.00 мм",
+        font.clone(),
+        theme::MUTED,
+    );
+    painter.text(
+        egui::pos2(act_x.clamp(track.left() + 42.0, track.right() - 42.0), rect.top() + 12.0),
+        Align2::CENTER_CENTER,
+        format!("{:.2} мм", f32::from(draft.key.actuation) / 1000.0),
+        font.clone(),
+        theme::ACCENT,
+    );
+    painter.text(
+        egui::pos2(track.right(), rect.top() + 12.0),
+        Align2::RIGHT_CENTER,
+        format!("{:.2} мм", max_travel / 1000.0),
+        font,
+        theme::MUTED,
+    );
+}
+
 fn distance(ui: &mut Ui, title: &str, value: &mut u16, range: Range) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(title);
+    theme::setting_row(ui, title, None, |ui| {
         let change = ui.add(
             egui::DragValue::new(value)
                 .range(range.min..=range.max)

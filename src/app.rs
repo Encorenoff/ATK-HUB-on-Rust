@@ -6,12 +6,16 @@ use crate::{
         Snapshot, TuningChange,
     },
     illustration, keymap, mouse_dpi, mouse_macros, pairing,
-    theme::{self, BASE, CONTROL, ERROR, MOSS, MUTED, RIM, SAGE, SIDEBAR, SURFACE},
+    theme::{
+        self, ACCENT, BG, BORDER, BORDER_STRONG, CONTROL, ERROR, INSET, MUTED, OK, SIDEBAR,
+        SURFACE, TEXT, TEXT_SECONDARY, WARN, WARN_BG,
+    },
     tools_page::{Page, Tools},
     worker::{self, Event, Request},
 };
 use eframe::egui::{
-    self, Align, Color32, Frame, Layout, Margin, Rect, RichText, Stroke, StrokeKind, Ui,
+    self, Align, Align2, Color32, FontId, Frame, Layout, Margin, Rect, RichText, Stroke,
+    StrokeKind, Ui,
 };
 use std::{
     collections::HashMap,
@@ -469,92 +473,139 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
         let mut selected_device = None;
-        egui::SidePanel::left("devices")
-            .exact_width(238.0)
+        let sidebar_resp = egui::SidePanel::left("devices")
+            .exact_width(248.0)
             .resizable(false)
             .frame(
                 Frame::new()
                     .fill(SIDEBAR)
-                    .inner_margin(Margin::symmetric(17, 20)),
+                    .inner_margin(Margin::symmetric(14, 16)),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(theme::heading("ATK", 27.0).color(SAGE));
-                    ui.label(theme::heading("Hub", 27.0));
-                    ui.label(RichText::new(crate::VERSION).size(13.0).color(MUTED));
+                    let (mark_rect, _) =
+                        ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
+                    theme::brand_mark(ui.painter(), mark_rect);
+                    ui.add_space(2.0);
+                    ui.label(theme::heading("ATK Hub", 18.0));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        theme::badge(ui, crate::VERSION, TEXT_SECONDARY, INSET, Some(BORDER));
+                    });
                 });
-                ui.add_space(22.0);
+                ui.add_space(6.0);
+                theme::divider(ui);
+                ui.add_space(2.0);
+
+                ui.horizontal(|ui| {
+                    theme::section_label(ui, "УСТРОЙСТВА");
+                    if self.initialized && self.scan_error.is_none() {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(self.devices.len().to_string())
+                                    .size(12.0)
+                                    .family(theme::semibold())
+                                    .color(TEXT_SECONDARY),
+                            );
+                        });
+                    }
+                });
+                ui.add_space(4.0);
+                let device_area_max = (ui.available_height() - 270.0).max(90.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("sidebar-devices")
+                    .max_height(device_area_max)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        for device in &self.devices {
+                            let is_selected = self.selected.as_ref() == Some(&device.path)
+                                && (self.tools.page.is_none()
+                                    || (self.tools.page == Some(Page::Audio)
+                                        && device.kind == Kind::Headset));
+                            let matching =
+                                || self.devices.iter().filter(|item| item.id() == device.id());
+                            let view = self.views.get(&device.path);
+                            let model = view.and_then(View::mouse_model);
+                            let name = if device.kind == Kind::Mouse {
+                                model
+                                    .map(crate::devices::Brand::mouse_name)
+                                    .unwrap_or_else(|| device.display_name())
+                            } else {
+                                device.display_name()
+                            };
+                            let name = if matching().count() > 1 {
+                                let index = matching()
+                                    .position(|item| item.path == device.path)
+                                    .unwrap_or_default();
+                                std::borrow::Cow::Owned(format!("{name} · {}", index + 1))
+                            } else {
+                                name
+                            };
+                            let photo = self.photos.device(ctx, device, model);
+                            if device_row(
+                                ui,
+                                &name,
+                                device,
+                                is_selected,
+                                view.is_some_and(View::dirty),
+                                photo.as_ref(),
+                            )
+                            .clicked()
+                            {
+                                selected_device = Some(device.clone());
+                            }
+                        }
+                        if let Some(error) = &self.scan_error {
+                            ui.label(
+                                RichText::new(format!("Ошибка поиска устройств\n{error}"))
+                                    .size(12.5)
+                                    .color(ERROR),
+                            );
+                        } else if !self.initialized {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(RichText::new("Поиск…").size(13.0).color(MUTED));
+                            });
+                        } else if self.devices.is_empty() {
+                            Frame::new()
+                                .fill(INSET)
+                                .stroke(Stroke::new(1.0_f32, BORDER))
+                                .corner_radius(6)
+                                .inner_margin(Margin::symmetric(10, 10))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(ui.available_width());
+                                    ui.label(
+                                        RichText::new("Нет подключённых устройств")
+                                            .size(12.5)
+                                            .color(MUTED),
+                                    );
+                                });
+                        }
+                    });
+
+                ui.add_space(4.0);
+                theme::divider(ui);
+                ui.add_space(2.0);
+                theme::section_label(ui, "ИНСТРУМЕНТЫ");
+                ui.add_space(4.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
                 for page in Page::ALL {
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 44.0],
-                            egui::Button::selectable(self.tools.page == Some(page), page.title()),
-                        )
+                    if theme::nav_item(ui, page.icon(), page.title(), self.tools.page == Some(page))
                         .clicked()
                     {
                         self.tools.open(page, &self.requests);
                     }
                 }
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    ui.label(theme::heading("Устройства", 16.0));
-                    if self.initialized && self.scan_error.is_none() {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(self.devices.len().to_string())
-                                    .size(14.0)
-                                    .color(MUTED),
-                            );
-                        });
-                    }
-                });
-                ui.add_space(2.0);
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    for device in &self.devices {
-                        let is_selected = self.selected.as_ref() == Some(&device.path)
-                            && (self.tools.page.is_none()
-                                || (self.tools.page == Some(Page::Audio)
-                                    && device.kind == Kind::Headset));
-                        let matching =
-                            || self.devices.iter().filter(|item| item.id() == device.id());
-                        let view = self.views.get(&device.path);
-                        let model = view.and_then(View::mouse_model);
-                        let name = if device.kind == Kind::Mouse {
-                            model
-                                .map(crate::devices::Brand::mouse_name)
-                                .unwrap_or_else(|| device.display_name())
-                        } else {
-                            device.display_name()
-                        };
-                        let name = if matching().count() > 1 {
-                            let index = matching()
-                                .position(|item| item.path == device.path)
-                                .unwrap_or_default();
-                            std::borrow::Cow::Owned(format!("{name} · {}", index + 1))
-                        } else {
-                            name
-                        };
-                        let photo = self.photos.device(ctx, device, model);
-                        if device_row(
-                            ui,
-                            &name,
-                            device,
-                            is_selected,
-                            view.is_some_and(View::dirty),
-                            photo.as_ref(),
-                        )
-                        .clicked()
-                        {
-                            selected_device = Some(device.clone());
-                        }
-                    }
-                    if let Some(error) = &self.scan_error {
-                        ui.label(
-                            RichText::new(format!("Ошибка поиска устройств\n{error}")).color(ERROR),
-                        );
-                    }
-                });
-            });
+            })
+            .response;
+        ctx.layer_painter(sidebar_resp.layer_id).line_segment(
+            [
+                sidebar_resp.rect.right_top(),
+                sidebar_resp.rect.right_bottom(),
+            ],
+            Stroke::new(1.0_f32, BORDER),
+        );
+
         if let Some(device) = selected_device {
             self.tools.page = None;
             self.select(device);
@@ -569,14 +620,15 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(
                 Frame::new()
-                    .fill(BASE)
-                    .inner_margin(Margin::symmetric(24, 17)),
+                    .fill(BG)
+                    .inner_margin(Margin::symmetric(28, 22)),
             )
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt("device-content")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 12.0;
                         if let Some(page) = self.tools.page {
                             self.tools.show(
                                 ui,
@@ -622,22 +674,59 @@ impl eframe::App for App {
 }
 
 fn empty_page(ui: &mut Ui, initialized: bool, scan_error: bool) {
-    theme::panel().show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        if scan_error {
-            ui.label(theme::heading("Поиск устройств недоступен", 28.0));
-        } else if initialized {
-            ui.label(theme::heading("Подключите устройство ATK", 28.0));
-            ui.label(
-                RichText::new("Клавиатура или USB-приёмник появятся в списке автоматически.")
-                    .color(MUTED),
-            );
-        } else {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(theme::heading("Поиск устройств", 22.0));
+    let available = ui.available_height();
+    ui.add_space(((available - 210.0) * 0.35).max(16.0));
+    ui.vertical_centered(|ui| {
+        ui.set_max_width(480.0);
+        theme::panel()
+            .inner_margin(Margin::symmetric(28, 28))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.vertical_centered(|ui| {
+                    let (emblem, _) =
+                        ui.allocate_exact_size(egui::vec2(48.0, 48.0), egui::Sense::hover());
+                    ui.painter().rect(
+                        emblem,
+                        10,
+                        INSET,
+                        Stroke::new(1.0_f32, BORDER),
+                        StrokeKind::Inside,
+                    );
+                    if scan_error {
+                        theme::icon(ui.painter(), emblem.center(), theme::Icon::Usb, ERROR);
+                        ui.add_space(10.0);
+                        ui.label(theme::heading("Поиск устройств недоступен", 22.0));
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new("Не удалось опросить системный стек HID.")
+                                .size(14.0)
+                                .color(TEXT_SECONDARY),
+                        );
+                    } else if initialized {
+                        theme::icon(
+                            ui.painter(),
+                            emblem.center(),
+                            theme::Icon::Usb,
+                            TEXT_SECONDARY,
+                        );
+                        ui.add_space(10.0);
+                        ui.label(theme::heading("Подключите устройство ATK", 22.0));
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(
+                                "Клавиатура, мышь, гарнитура или USB-приёмник появятся в боковой панели автоматически.",
+                            )
+                            .size(14.0)
+                            .color(TEXT_SECONDARY),
+                        );
+                    } else {
+                        ui.add_space(6.0);
+                        ui.spinner();
+                        ui.add_space(10.0);
+                        ui.label(theme::heading("Поиск устройств", 20.0));
+                    }
+                });
             });
-        }
     });
 }
 
@@ -650,51 +739,79 @@ fn device_row(
     photo: Option<&egui::TextureHandle>,
 ) -> egui::Response {
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 66.0), egui::Sense::click());
-    let painter = ui.painter_at(rect.expand(3.0));
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 58.0), egui::Sense::click());
+    let painter = ui.painter_at(rect.expand(2.0));
     if selected {
-        theme::glass(&painter, rect, 16, CONTROL, SURFACE, MOSS);
+        painter.rect(
+            rect,
+            7,
+            CONTROL,
+            Stroke::new(1.0_f32, BORDER_STRONG),
+            StrokeKind::Inside,
+        );
+        let bar = Rect::from_min_max(
+            rect.left_top() + egui::vec2(0.0, 9.0),
+            egui::pos2(rect.left() + 3.0, rect.bottom() - 9.0),
+        );
+        painter.rect_filled(bar, 1.5, ACCENT);
     } else if response.hovered() {
-        painter.rect_filled(rect, 16, SURFACE);
+        painter.rect(
+            rect,
+            7,
+            SURFACE,
+            Stroke::new(1.0_f32, BORDER),
+            StrokeKind::Inside,
+        );
     }
     if response.has_focus() {
         painter.rect_stroke(
-            rect.expand(2.0),
-            18,
-            Stroke::new(1.5_f32, SAGE),
+            rect.expand(1.5),
+            8,
+            Stroke::new(1.5_f32, ACCENT),
             StrokeKind::Outside,
         );
     }
-    let center = rect.left_center() + egui::vec2(26.0, 0.0);
+    let thumb = Rect::from_center_size(
+        rect.left_center() + egui::vec2(28.0, 0.0),
+        egui::vec2(40.0, 36.0),
+    );
+    painter.rect(
+        thumb,
+        6,
+        INSET,
+        Stroke::new(1.0_f32, BORDER),
+        StrokeKind::Inside,
+    );
     if let Some(photo) = photo {
-        illustration::photo(
-            &painter,
-            Rect::from_center_size(center, egui::vec2(38.0, 36.0)),
-            photo,
-        );
+        illustration::photo(&painter, thumb.shrink(3.0), photo);
     } else {
-        painter.circle_filled(center, 15.5, if selected { SAGE } else { CONTROL });
         theme::icon(
             &painter,
-            center,
+            thumb.center(),
             illustration::symbol(device.kind),
-            if selected { SIDEBAR } else { MOSS },
+            if selected { ACCENT } else { TEXT_SECONDARY },
         );
     }
+
     let label_bounds = Rect::from_min_max(
-        rect.min + egui::vec2(49.0, 11.0),
-        rect.max - egui::vec2(8.0, 8.0),
+        rect.min + egui::vec2(56.0, 9.0),
+        rect.max - egui::vec2(20.0, 9.0),
     );
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(label_bounds));
     row.set_clip_rect(label_bounds);
     row.spacing_mut().item_spacing.y = 2.0;
     row.add(
-        egui::Label::new(theme::heading(name, 15.0))
-            .truncate()
-            .selectable(false),
+        egui::Label::new(
+            RichText::new(name)
+                .size(13.5)
+                .family(theme::semibold())
+                .color(TEXT),
+        )
+        .truncate()
+        .selectable(false),
     );
     let subtitle = if dirty {
-        "Есть изменения"
+        "Есть несохранённые изменения"
     } else if device.kind == Kind::Receiver {
         match device.receiver_brand {
             Some(crate::devices::Brand::Atk) => "Приёмник ATK",
@@ -705,14 +822,19 @@ fn device_row(
         device.kind.label()
     };
     row.add(
-        egui::Label::new(RichText::new(subtitle).size(13.0).color(if dirty {
-            SAGE
+        egui::Label::new(RichText::new(subtitle).size(12.0).color(if dirty {
+            WARN
         } else {
-            MUTED
+            TEXT_SECONDARY
         }))
         .truncate()
         .selectable(false),
     );
+    if dirty {
+        painter.circle_filled(rect.right_center() - egui::vec2(11.0, 0.0), 3.5, WARN);
+    } else if selected {
+        painter.circle_filled(rect.right_center() - egui::vec2(11.0, 0.0), 3.0, OK);
+    }
     response.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name)
     });
@@ -740,140 +862,147 @@ fn device_page(
     if !device.has_settings() {
         theme::panel().show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            let line = device.driver.map_or_else(|| "Нет доступного интерфейса настройки".to_owned(), |driver| {
-                format!("{} · протокол {}", device.kind.label(), driver.label())
-            });
-            ui.label(theme::heading(line, 19.0));
-            ui.label(RichText::new("Для этой модели доступно распознавание. Настройки открываются в оригинальном ATK Hub.").color(MUTED));
+            let line = device.driver.map_or_else(
+                || "Нет доступного интерфейса настройки".to_owned(),
+                |driver| format!("{} · протокол {}", device.kind.label(), driver.label()),
+            );
+            ui.label(theme::heading(line, 18.0));
+            ui.label(
+                RichText::new(
+                    "Для этой модели доступно распознавание. Настройки открываются в оригинальном ATK Hub.",
+                )
+                .color(TEXT_SECONDARY),
+            );
             ui.hyperlink_to("Открыть сайт ATK Hub", crate::firmware::OFFICIAL_URL);
         });
         return action;
     }
 
-    ui.add_space(5.0);
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        for (tab, title) in [
-            (Tab::Overview, "Обзор"),
-            (Tab::Lighting, "Подсветка"),
-            (Tab::Performance, "Параметры"),
-            (
-                Tab::Keys,
-                if device.has_mouse_settings() {
-                    "Кнопки"
-                } else {
-                    "Клавиши"
-                },
-            ),
-            (Tab::Dpi, "DPI"),
-            (Tab::MouseMacros, "Макросы"),
-            (Tab::Analog, "Ход клавиш"),
-            (Tab::Pairing, "Сопряжение"),
-        ] {
-            if !match tab {
-                Tab::Overview => true,
-                Tab::Performance => device.has_keyboard_settings() || device.has_mouse_settings(),
-                Tab::Lighting => {
-                    device.is_hfd()
-                        || device.receiver_rgb
-                        || matches!(
-                            device.driver,
-                            Some(
-                                crate::catalog::Driver::Bityuan
-                                    | crate::catalog::Driver::Evision
-                                    | crate::catalog::Driver::EvisionV2
-                            )
-                        )
-                }
-                Tab::Keys => device.is_hfd() || device.is_compx(),
-                Tab::Dpi => matches!(
-                    device.driver,
-                    Some(crate::catalog::Driver::Compx | crate::catalog::Driver::BitMouse)
+    let tabs_resp = ui
+        .horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(2.0, 4.0);
+            for (tab, title) in [
+                (Tab::Overview, "Обзор"),
+                (Tab::Lighting, "Подсветка"),
+                (Tab::Performance, "Параметры"),
+                (
+                    Tab::Keys,
+                    if device.has_mouse_settings() {
+                        "Кнопки"
+                    } else {
+                        "Клавиши"
+                    },
                 ),
-                Tab::MouseMacros => device.is_compx(),
-                Tab::Analog => analog::matrix(device).is_some(),
-                Tab::Pairing => pairing::supported(device),
-            } {
-                continue;
+                (Tab::Dpi, "DPI"),
+                (Tab::MouseMacros, "Макросы"),
+                (Tab::Analog, "Ход клавиш"),
+                (Tab::Pairing, "Сопряжение"),
+            ] {
+                if !match tab {
+                    Tab::Overview => true,
+                    Tab::Performance => {
+                        device.has_keyboard_settings() || device.has_mouse_settings()
+                    }
+                    Tab::Lighting => {
+                        device.is_hfd()
+                            || device.receiver_rgb
+                            || matches!(
+                                device.driver,
+                                Some(
+                                    crate::catalog::Driver::Bityuan
+                                        | crate::catalog::Driver::Evision
+                                        | crate::catalog::Driver::EvisionV2
+                                )
+                            )
+                    }
+                    Tab::Keys => device.is_hfd() || device.is_compx(),
+                    Tab::Dpi => matches!(
+                        device.driver,
+                        Some(crate::catalog::Driver::Compx | crate::catalog::Driver::BitMouse)
+                    ),
+                    Tab::MouseMacros => device.is_compx(),
+                    Tab::Analog => analog::matrix(device).is_some(),
+                    Tab::Pairing => pairing::supported(device),
+                } {
+                    continue;
+                }
+                if theme::tab_button(ui, view.tab == tab, title).clicked() {
+                    view.tab = tab;
+                }
             }
-            let selected = view.tab == tab;
-            let response = ui.add(
-                egui::Button::new(theme::heading(title, 16.0).color(if selected {
-                    SAGE
-                } else {
-                    MUTED
-                }))
-                .frame(false)
-                .selected(selected)
-                .min_size(egui::vec2(105.0, 44.0)),
-            );
-            if selected || response.hovered() || response.has_focus() {
-                ui.painter().rect_stroke(
-                    response.rect.shrink(1.5),
-                    13,
-                    Stroke::new(1.0_f32, if response.has_focus() { SAGE } else { RIM }),
-                    StrokeKind::Inside,
-                );
+            if view.busy {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spinner().on_hover_text("Обмен данными с устройством");
+                });
             }
-            if response.clicked() {
-                view.tab = tab;
-            }
-        }
-        if view.busy {
-            ui.add_space(8.0);
-            ui.spinner().on_hover_text("Обмен данными с устройством");
-        }
-    });
+        })
+        .response;
+    ui.painter().line_segment(
+        [
+            egui::pos2(tabs_resp.rect.left(), tabs_resp.rect.bottom()),
+            egui::pos2(
+                tabs_resp.rect.left() + ui.available_width(),
+                tabs_resp.rect.bottom(),
+            ),
+        ],
+        Stroke::new(1.0_f32, BORDER),
+    );
 
-    ui.add_space(2.0);
     if let Some(notice) = &view.notice {
         match notice {
-            Ok(()) => {
-                ui.label(theme::heading("Изменения применены", 15.0).color(SAGE));
-            }
-            Err(error) => {
-                ui.label(RichText::new(error).color(ERROR));
-            }
+            Ok(()) => theme::notice_banner(ui, false, "Изменения применены"),
+            Err(error) => theme::notice_banner(ui, true, error),
         }
     }
     if device.has_mouse_settings() && view.tab == Tab::Performance {
-        ui.add_enabled_ui(!view.busy && !view.dirty(), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Профиль в памяти мыши");
-                if let Some(current) = view.mouse_profile {
-                    egui::ComboBox::from_id_salt("hardware-profile")
-                        .selected_text(format!("Профиль {}", u16::from(current) + 1))
-                        .show_ui(ui, |ui| {
-                            for (index, title) in crate::game::MOUSE_PROFILES.iter().enumerate() {
-                                if ui
-                                    .selectable_label(index as u8 == current, *title)
-                                    .clicked()
-                                    && index as u8 != current
-                                {
-                                    action = Some(Action::MouseProfile(Some(index as u8)));
-                                }
-                            }
-                        });
-                }
-                if theme::action(
-                    ui,
-                    "Считать профиль",
-                    Some(theme::Icon::Reload),
-                    false,
-                    true,
-                )
-                .clicked()
-                {
-                    action = Some(Action::MouseProfile(None));
-                }
+        theme::panel()
+            .inner_margin(Margin::symmetric(16, 12))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.add_enabled_ui(!view.busy && !view.dirty(), |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new("Профиль в памяти мыши")
+                                .size(14.0)
+                                .color(TEXT_SECONDARY),
+                        );
+                        if let Some(current) = view.mouse_profile {
+                            egui::ComboBox::from_id_salt("hardware-profile")
+                                .selected_text(format!("Профиль {}", u16::from(current) + 1))
+                                .show_ui(ui, |ui| {
+                                    for (index, title) in
+                                        crate::game::MOUSE_PROFILES.iter().enumerate()
+                                    {
+                                        if ui
+                                            .selectable_label(index as u8 == current, *title)
+                                            .clicked()
+                                            && index as u8 != current
+                                        {
+                                            action = Some(Action::MouseProfile(Some(index as u8)));
+                                        }
+                                    }
+                                });
+                        }
+                        if theme::action_compact(
+                            ui,
+                            "Считать профиль",
+                            Some(theme::Icon::Reload),
+                            false,
+                            true,
+                        )
+                        .clicked()
+                        {
+                            action = Some(Action::MouseProfile(None));
+                        }
+                    });
+                });
             });
-        });
     }
     if view.tab == Tab::MouseMacros {
         let command = theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Макросы мыши", 21.0));
+                ui.label(theme::heading("Макросы мыши", 19.0));
                 ui.add_enabled_ui(!view.busy, |ui| view.mouse_macros.show(ui))
                     .inner
             })
@@ -942,10 +1071,20 @@ fn device_page(
             }
         }
         Some(Err(error)) => {
-            ui.label(RichText::new(error).color(ERROR));
+            theme::notice_banner(ui, true, error);
         }
         None if view.busy => {
-            ui.label(RichText::new("Чтение параметров устройства…").color(MUTED));
+            theme::panel().show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(
+                        RichText::new("Чтение параметров устройства…")
+                            .size(14.0)
+                            .color(TEXT_SECONDARY),
+                    );
+                });
+            });
         }
         None => {}
     }
@@ -960,6 +1099,8 @@ const MOUSE_BUTTON_LABELS: [&str; 6] = [
     "Боковая вперёд",
     "Нижняя кнопка",
 ];
+
+const MOUSE_BUTTON_SHORT: [&str; 6] = ["ЛКМ", "ПКМ", "Колесо", "Назад", "Вперёд", "Нижняя"];
 
 const MOUSE_ACTIONS: [([u8; 3], &str); 13] = [
     ([0, 0, 0], "Отключить"),
@@ -977,6 +1118,16 @@ const MOUSE_ACTIONS: [([u8; 3], &str); 13] = [
     ([11, 2, 0], "Прокрутка вниз"),
 ];
 
+fn mouse_action_summary(code: [u8; 3]) -> String {
+    if code[0] == 6 {
+        return format!("Макрос M{}", u16::from(code[1]) + 1);
+    }
+    MOUSE_ACTIONS
+        .iter()
+        .find_map(|(entry, title)| (*entry == code).then_some((*title).to_owned()))
+        .unwrap_or_else(|| format!("{:02X} {:02X} {:02X}", code[0], code[1], code[2]))
+}
+
 #[derive(Default)]
 struct MouseButtonEditor {
     index: usize,
@@ -992,37 +1143,77 @@ impl MouseButtonEditor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Назначения кнопок", 21.0));
+                ui.label(theme::heading("Назначения кнопок", 19.0));
                 let Some(Ok(mouse)) = &data.mouse else {
                     return None;
                 };
                 let buttons = match &mouse.buttons {
                     Some(Ok(buttons)) => buttons,
                     Some(Err(error)) => {
-                        ui.label(RichText::new(error).color(ERROR));
+                        theme::notice_banner(ui, true, error);
                         return None;
                     }
                     None => {
                         ui.label(
                             RichText::new("Выведите мышь из сна и нажмите «Считать заново».")
-                                .color(MUTED),
+                                .color(TEXT_SECONDARY),
                         );
                         return None;
                     }
                 };
                 let previous = self.index;
                 ui.add_enabled_ui(!self.dirty(buttons), |ui| {
-                    egui::ComboBox::from_id_salt("mouse-button")
-                        .selected_text(MOUSE_BUTTON_LABELS[self.index])
-                        .show_ui(ui, |ui| {
-                            for (index, label) in MOUSE_BUTTON_LABELS.iter().enumerate() {
-                                ui.selectable_value(&mut self.index, index, *label);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
+                        for (index, short) in MOUSE_BUTTON_SHORT.iter().enumerate() {
+                            let active = self.index == index;
+                            let summary = mouse_action_summary(buttons[index]);
+                            let (rect, response) = ui.allocate_exact_size(
+                                egui::vec2(108.0, 48.0),
+                                egui::Sense::click(),
+                            );
+                            if ui.is_rect_visible(rect) {
+                                let fill = if active {
+                                    theme::ACCENT_SUBTLE
+                                } else if response.hovered() {
+                                    theme::CONTROL_HOVER
+                                } else {
+                                    INSET
+                                };
+                                let border = if active { ACCENT } else { BORDER };
+                                ui.painter().rect(
+                                    rect,
+                                    6,
+                                    fill,
+                                    Stroke::new(1.0_f32, border),
+                                    StrokeKind::Inside,
+                                );
+                                ui.painter().text(
+                                    rect.left_top() + egui::vec2(10.0, 14.0),
+                                    Align2::LEFT_CENTER,
+                                    *short,
+                                    FontId::new(13.0, theme::semibold()),
+                                    TEXT,
+                                );
+                                let clipped = ui.painter().with_clip_rect(rect.shrink(6.0));
+                                clipped.text(
+                                    rect.left_top() + egui::vec2(10.0, 32.0),
+                                    Align2::LEFT_CENTER,
+                                    summary,
+                                    FontId::proportional(11.5),
+                                    if active { TEXT } else { TEXT_SECONDARY },
+                                );
                             }
-                        });
+                            if response.on_hover_text(MOUSE_BUTTON_LABELS[index]).clicked() {
+                                self.index = index;
+                            }
+                        }
+                    });
                 });
                 if previous != self.index {
                     self.draft = None;
                 }
+                theme::divider(ui);
                 let saved = buttons[self.index];
                 let draft = self.draft.get_or_insert(saved);
                 let text = MOUSE_ACTIONS
@@ -1034,23 +1225,25 @@ impl MouseButtonEditor {
                             draft[0], draft[1], draft[2]
                         )
                     });
-                egui::ComboBox::from_id_salt("mouse-button-action")
-                    .selected_text(text)
-                    .width(220.0)
-                    .show_ui(ui, |ui| {
-                        for (value, title) in MOUSE_ACTIONS {
-                            ui.selectable_value(draft, value, title);
-                        }
-                        if ui
-                            .selectable_label(draft[0] == 6, "Макрос из памяти мыши")
-                            .clicked()
-                            && draft[0] != 6
-                        {
-                            *draft = [6, 0, 1];
-                        }
-                    });
+                theme::setting_row(ui, MOUSE_BUTTON_LABELS[self.index], None, |ui| {
+                    egui::ComboBox::from_id_salt("mouse-button-action")
+                        .selected_text(text)
+                        .width(240.0)
+                        .show_ui(ui, |ui| {
+                            for (value, title) in MOUSE_ACTIONS {
+                                ui.selectable_value(draft, value, title);
+                            }
+                            if ui
+                                .selectable_label(draft[0] == 6, "Макрос из памяти мыши")
+                                .clicked()
+                                && draft[0] != 6
+                            {
+                                *draft = [6, 0, 1];
+                            }
+                        });
+                });
                 if draft[0] == 6 {
-                    ui.horizontal_wrapped(|ui| {
+                    theme::setting_row(ui, "Слот и режим повтора", None, |ui| {
                         egui::ComboBox::from_id_salt("mouse-assigned-macro")
                             .selected_text(format!("M{}", u16::from(draft[1]) + 1))
                             .show_ui(ui, |ui| {
@@ -1117,13 +1310,13 @@ fn dpi_panel(
                             } else {
                                 "Выведите мышь из сна и нажмите «Считать заново»."
                             })
-                            .color(MUTED),
+                            .color(TEXT_SECONDARY),
                         );
                         None
                     }
                 },
                 Some(Err(error)) => {
-                    ui.label(RichText::new(error).color(ERROR));
+                    theme::notice_banner(ui, true, error);
                     None
                 }
                 None => None,
@@ -1142,31 +1335,38 @@ fn hero(ui: &mut Ui, device: &Device, view: &View, photos: &mut device_photos::L
     };
     let paired = paired_name.and_then(|name| photos.mouse(ui.ctx(), name));
     let width = ui.available_width();
-    let height =
-        if width >= 650.0 { 207.0 } else { 182.0 } + if paired_name.is_some() { 21.0 } else { 0.0 };
+    let wide = width >= 680.0;
+    let height = if wide { 188.0 } else { 168.0 } + if paired_name.is_some() { 22.0 } else { 0.0 };
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    theme::glass(
-        &painter,
+    painter.rect(
         rect,
-        22,
-        Color32::from_rgb(51, 64, 45),
-        Color32::from_rgb(32, 42, 30),
-        RIM,
+        8,
+        SURFACE,
+        Stroke::new(1.0_f32, BORDER),
+        StrokeKind::Inside,
     );
-    let split = rect.left() + width * if width >= 650.0 { 0.42 } else { 0.52 };
+
+    let split = rect.left() + width * if wide { 0.45 } else { 0.50 };
+    let stage_rect = Rect::from_min_max(
+        egui::pos2(split + 8.0, rect.top() + 14.0),
+        rect.max - egui::vec2(14.0, 14.0),
+    );
+    painter.rect(
+        stage_rect,
+        6,
+        INSET,
+        Stroke::new(1.0_f32, BORDER),
+        StrokeKind::Inside,
+    );
     let preview = match device.kind {
         Kind::Keyboard => view.draft.keys,
         Kind::Receiver => view.draft.receiver.filter(|light| light.mode != 0),
         Kind::Mouse | Kind::Headset | Kind::Monitor | Kind::Adapter | Kind::Other => None,
     };
-    let image_rect = Rect::from_min_max(
-        egui::pos2(split, rect.top() + 15.0),
-        rect.max - egui::vec2(18.0, 14.0),
-    );
     illustration::draw(
         &painter,
-        image_rect.shrink2(egui::vec2(8.0, 8.0)),
+        stage_rect,
         device.kind,
         preview,
         device.receiver_brand,
@@ -1175,27 +1375,30 @@ fn hero(ui: &mut Ui, device: &Device, view: &View, photos: &mut device_photos::L
     );
 
     let text_rect = Rect::from_min_max(
-        rect.min + egui::vec2(21.0, 17.0),
-        egui::pos2(split - 6.0, rect.bottom() - 68.0),
+        rect.min + egui::vec2(18.0, 16.0),
+        egui::pos2(split - 6.0, rect.bottom() - 56.0),
     );
     let mut content = ui.new_child(egui::UiBuilder::new().max_rect(text_rect));
     content.set_clip_rect(text_rect);
     content.spacing_mut().item_spacing.y = 6.0;
-    content.horizontal(|ui| {
-        let (dot, _) = ui.allocate_exact_size(egui::vec2(7.0, 7.0), egui::Sense::hover());
-        ui.painter().circle_filled(dot.center(), 3.5, SAGE);
+    content.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        let (dot, _) = ui.allocate_exact_size(egui::vec2(7.0, 22.0), egui::Sense::hover());
+        ui.painter().circle_filled(dot.center(), 3.5, OK);
+        theme::badge(
+            ui,
+            &format!("USB {}", device.usb_id()),
+            TEXT_SECONDARY,
+            INSET,
+            Some(BORDER),
+        );
         ui.label(
-            RichText::new(format!("USB · {}", device.usb_id()))
-                .size(14.0)
+            RichText::new(device.kind.label())
+                .size(12.5)
                 .color(MUTED),
         );
     });
-    let name_size = match (width >= 650.0, device.kind) {
-        (true, Kind::Keyboard) => 38.0,
-        (true, _) => 32.0,
-        (false, Kind::Keyboard) => 30.0,
-        (false, _) => 26.0,
-    };
+    let name_size = if wide { 26.0 } else { 22.0 };
     let name = if device.kind == Kind::Mouse {
         mouse
             .map(crate::devices::Brand::mouse_name)
@@ -1206,38 +1409,68 @@ fn hero(ui: &mut Ui, device: &Device, view: &View, photos: &mut device_photos::L
     content.add(egui::Label::new(theme::heading(name, name_size)).wrap());
     if let Some(name) = paired_name {
         content
-            .add(
-                egui::Label::new(
-                    RichText::new(format!(
-                        "Мышь · {}",
-                        crate::devices::Brand::mouse_name(name)
-                    ))
-                    .color(MUTED),
-                )
-                .truncate(),
-            )
+            .horizontal(|ui| {
+                Frame::new()
+                    .fill(INSET)
+                    .stroke(Stroke::new(1.0_f32, BORDER))
+                    .corner_radius(5)
+                    .inner_margin(Margin::symmetric(8, 4))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            let (ic, _) = ui.allocate_exact_size(
+                                egui::vec2(14.0, 16.0),
+                                egui::Sense::hover(),
+                            );
+                            theme::icon(ui.painter(), ic.center(), theme::Icon::Mouse, TEXT_SECONDARY);
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(crate::devices::Brand::mouse_name(name))
+                                        .size(12.5)
+                                        .color(TEXT_SECONDARY),
+                                )
+                                .truncate(),
+                            );
+                        });
+                    });
+            })
+            .response
             .on_hover_text(name);
     }
+
     if device.has_settings() {
         let mut actions = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(
-            egui::pos2(text_rect.left(), rect.bottom() - 62.0),
-            egui::pos2(text_rect.right(), rect.bottom() - 17.0),
+            egui::pos2(text_rect.left(), rect.bottom() - 50.0),
+            egui::pos2(text_rect.right(), rect.bottom() - 14.0),
         )));
         let dirty = view.dirty();
-        let refresh = theme::action(
-            &mut actions,
-            "Считать заново",
-            Some(theme::Icon::Reload),
-            !view.busy,
-            !view.busy && !dirty,
-        );
-        return if dirty {
-            refresh
-                .on_disabled_hover_text("Примените или отмените изменения перед чтением")
-                .clicked()
-        } else {
-            refresh.clicked()
-        };
+        return actions
+            .horizontal(|ui| {
+                let refresh = theme::action(
+                    ui,
+                    "Считать заново",
+                    Some(theme::Icon::Reload),
+                    false,
+                    !view.busy && !dirty,
+                );
+                if dirty {
+                    theme::badge(
+                        ui,
+                        "Есть изменения",
+                        WARN,
+                        WARN_BG,
+                        Some(Color32::from_rgb(100, 76, 32)),
+                    );
+                }
+                if dirty {
+                    refresh
+                        .on_disabled_hover_text("Примените или отмените изменения перед чтением")
+                        .clicked()
+                } else {
+                    refresh.clicked()
+                }
+            })
+            .inner;
     }
     false
 }
@@ -1247,6 +1480,7 @@ struct Metric {
     value: String,
     detail: Option<String>,
     level: Option<u8>,
+    status_dot: Option<Color32>,
 }
 
 impl Metric {
@@ -1256,6 +1490,7 @@ impl Metric {
             value: value.into(),
             detail: None,
             level: None,
+            status_dot: None,
         }
     }
 
@@ -1319,62 +1554,82 @@ fn overview(ui: &mut Ui, device: &Device, data: &Snapshot) {
             }),
         }
     }
-    ui.label(theme::heading("Состояние", 20.0));
-    let columns = if ui.available_width() < 515.0 { 2 } else { 3 };
+    theme::section_label(ui, "СОСТОЯНИЕ");
+    let columns = if ui.available_width() < 540.0 { 2 } else { 3 };
     for row in metrics.chunks(columns) {
-        theme::panel().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.columns(columns.min(row.len()), |panels| {
-                for (column, metric) in panels.iter_mut().zip(row) {
-                    column.set_min_height(67.0);
-                    let response = column
-                        .vertical(|ui| {
-                            ui.label(RichText::new(metric.label).size(14.0).color(MUTED));
-                            let size = if metric.value.chars().count() > 15 {
-                                19.0
-                            } else {
-                                24.0
-                            };
-                            ui.label(theme::heading(&metric.value, size));
-                            if let Some(level) = metric.level {
-                                let width = (ui.available_width() - 12.0).clamp(64.0, 123.0);
-                                let (track, _) = ui.allocate_exact_size(
-                                    egui::vec2(width, 4.0),
+        ui.columns(columns, |panels| {
+            for (column, metric) in panels.iter_mut().zip(row) {
+                let response = theme::panel()
+                    .inner_margin(Margin::same(14))
+                    .show(column, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.set_min_height(78.0);
+                        ui.label(RichText::new(metric.label).size(12.5).color(TEXT_SECONDARY));
+                        ui.add_space(4.0);
+                        let size = if metric.value.chars().count() > 15 {
+                            17.0
+                        } else {
+                            21.0
+                        };
+                        ui.horizontal(|ui| {
+                            if let Some(dot_color) = metric.status_dot {
+                                let (dot, _) = ui.allocate_exact_size(
+                                    egui::vec2(8.0, 22.0),
                                     egui::Sense::hover(),
                                 );
-                                ui.painter().rect_filled(track, 2, RIM);
-                                if level > 0 {
-                                    let fill = Rect::from_min_size(
-                                        track.min,
-                                        egui::vec2(width * f32::from(level) / 100.0, 4.0),
-                                    );
-                                    ui.painter().rect_filled(fill, 2, SAGE);
-                                }
+                                ui.painter().circle_filled(dot.center(), 4.0, dot_color);
                             }
-                        })
-                        .response;
-                    if let Some(detail) = &metric.detail {
-                        response.on_hover_text(detail);
-                    }
+                            ui.label(theme::heading(&metric.value, size));
+                        });
+                        if let Some(level) = metric.level {
+                            ui.add_space(6.0);
+                            let width = ui.available_width().max(48.0);
+                            let (track, _) = ui.allocate_exact_size(
+                                egui::vec2(width, 5.0),
+                                egui::Sense::hover(),
+                            );
+                            ui.painter().rect_filled(track, 2.5, INSET);
+                            if level > 0 {
+                                let bar_color = if level >= 30 {
+                                    OK
+                                } else if level >= 15 {
+                                    WARN
+                                } else {
+                                    ERROR
+                                };
+                                let fill = Rect::from_min_size(
+                                    track.min,
+                                    egui::vec2(width * f32::from(level) / 100.0, 5.0),
+                                );
+                                ui.painter().rect_filled(fill, 2.5, bar_color);
+                            }
+                        }
+                    })
+                    .response;
+                if let Some(detail) = &metric.detail {
+                    response.on_hover_text(detail);
                 }
-            });
+            }
         });
     }
 }
 
 fn mouse_metrics(metrics: &mut Vec<Metric>, mouse: &Mouse, wireless: bool) {
-    metrics.push(Metric::new(
-        if wireless {
-            "Беспроводная мышь"
-        } else {
-            "Мышь"
-        },
-        if mouse.online {
-            "Подключена"
-        } else {
-            "Не в сети"
-        },
-    ));
+    metrics.push(Metric {
+        status_dot: Some(if mouse.online { OK } else { MUTED }),
+        ..Metric::new(
+            if wireless {
+                "Беспроводная мышь"
+            } else {
+                "Мышь"
+            },
+            if mouse.online {
+                "Подключена"
+            } else {
+                "Не в сети"
+            },
+        )
+    });
     if mouse.online {
         metrics.push(
             mouse
@@ -1398,6 +1653,7 @@ fn mouse_metrics(metrics: &mut Vec<Metric>, mouse: &Mouse, wireless: bool) {
         }
     }
 }
+
 fn battery_label(battery: Battery) -> String {
     match (battery.level, battery.charging) {
         (Some(level), Some(true)) => format!("{level}% · Заряжается"),
@@ -1451,13 +1707,14 @@ fn light_panel(
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading(title, 21.0));
+                ui.label(theme::heading(title, 18.0));
+                ui.add_space(4.0);
                 match (saved, draft) {
                     (Ok(saved), Some(draft)) => {
                         light_editor(ui, zone, *saved, draft).then_some(Change::Light(zone, *draft))
                     }
                     (Err(error), _) => {
-                        ui.label(RichText::new(error).color(ERROR));
+                        theme::notice_banner(ui, true, error);
                         None
                     }
                     _ => None,
@@ -1477,26 +1734,30 @@ fn basic_keyboard_lighting(
     theme::panel()
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            ui.label(theme::heading("Подсветка клавиш", 21.0));
+            ui.label(theme::heading("Подсветка клавиш", 19.0));
+            ui.add_space(4.0);
             let (Some(Ok(saved)), Some(draft)) = (&data.keys, &mut draft.keys) else {
                 if let Some(Err(error)) = &data.keys {
-                    ui.label(RichText::new(error).color(ERROR));
+                    theme::notice_banner(ui, true, error);
                 }
                 return None;
             };
-            ui.add(
-                egui::Slider::new(&mut draft.brightness, 0..=max_brightness)
-                    .text("Яркость")
-                    .clamping(egui::SliderClamping::Edits),
-            );
-            ui.add(
-                egui::Slider::new(&mut draft.speed, 0..=max_speed)
-                    .text("Скорость")
-                    .clamping(egui::SliderClamping::Edits),
-            );
-            ui.horizontal_wrapped(|ui| {
-                ui.color_edit_button_srgb(&mut draft.color);
-                ui.checkbox(&mut draft.colorful, "Многоцветный");
+            theme::setting_row(ui, "Яркость", None, |ui| {
+                ui.add(
+                    egui::Slider::new(&mut draft.brightness, 0..=max_brightness)
+                        .clamping(egui::SliderClamping::Edits),
+                );
+            });
+            theme::setting_row(ui, "Скорость", None, |ui| {
+                ui.add(
+                    egui::Slider::new(&mut draft.speed, 0..=max_speed)
+                        .clamping(egui::SliderClamping::Edits),
+                );
+            });
+            theme::setting_row(ui, "Цвет", None, |ui| {
+                color_picker_row(ui, &mut draft.color);
+                ui.add_space(8.0);
+                theme::toggle(ui, &mut draft.colorful, "Многоцветный");
             });
             edit_buttons(ui, *saved, draft).then_some(Change::Light(LightZone::Keys, *draft))
         })
@@ -1509,49 +1770,88 @@ fn light_editor(ui: &mut Ui, zone: LightZone, saved: Light, draft: &mut Light) -
         LightZone::Logo => LOGO_MODES,
         LightZone::Receiver => RECEIVER_MODES,
     };
-    ui.add_space(3.0);
-    egui::Grid::new("light")
-        .num_columns(2)
-        .spacing([20.0, 7.0])
-        .show(ui, |ui| {
-            field_label(ui, "Эффект");
-            choice(ui, "effect", &mut draft.mode, modes);
-            ui.end_row();
-            field_label(ui, "Яркость");
-            if zone == LightZone::Receiver {
-                choice(ui, "brightness", &mut draft.brightness, RECEIVER_BRIGHTNESS);
-            } else {
-                ui.add(
-                    egui::Slider::new(&mut draft.brightness, 1..=5)
-                        .clamping(egui::SliderClamping::Edits),
-                );
-            }
-            ui.end_row();
-            field_label(ui, "Скорость");
-            if zone == LightZone::Receiver {
-                choice(ui, "speed", &mut draft.speed, RECEIVER_SPEED);
-            } else {
-                ui.add(
-                    egui::Slider::new(&mut draft.speed, 1..=5)
-                        .clamping(egui::SliderClamping::Edits),
-                );
-            }
-            ui.end_row();
-            field_label(ui, "Цвет");
-            ui.horizontal(|ui| {
-                ui.color_edit_button_srgb(&mut draft.color)
-                    .on_hover_text("Цвет подсветки");
-                if zone != LightZone::Receiver {
-                    ui.checkbox(&mut draft.colorful, "Многоцветный");
-                }
-            });
-            ui.end_row();
-        });
+    theme::setting_row(ui, "Эффект", None, |ui| {
+        choice(ui, "effect", &mut draft.mode, modes);
+    });
+    theme::setting_row(ui, "Яркость", None, |ui| {
+        if zone == LightZone::Receiver {
+            choice(ui, "brightness", &mut draft.brightness, RECEIVER_BRIGHTNESS);
+        } else {
+            ui.add(
+                egui::Slider::new(&mut draft.brightness, 1..=5)
+                    .clamping(egui::SliderClamping::Edits),
+            );
+        }
+    });
+    theme::setting_row(ui, "Скорость", None, |ui| {
+        if zone == LightZone::Receiver {
+            choice(ui, "speed", &mut draft.speed, RECEIVER_SPEED);
+        } else {
+            ui.add(
+                egui::Slider::new(&mut draft.speed, 1..=5)
+                    .clamping(egui::SliderClamping::Edits),
+            );
+        }
+    });
+    theme::setting_row(ui, "Цвет", None, |ui| {
+        color_picker_row(ui, &mut draft.color);
+        if zone != LightZone::Receiver {
+            ui.add_space(8.0);
+            theme::toggle(ui, &mut draft.colorful, "Многоцветный");
+        }
+    });
     edit_buttons(ui, saved, draft)
 }
 
-fn field_label(ui: &mut Ui, label: &str) {
-    ui.label(RichText::new(label).color(MUTED));
+fn color_picker_row(ui: &mut Ui, color: &mut [u8; 3]) {
+    ui.color_edit_button_srgb(color)
+        .on_hover_text("Цвет подсветки");
+    ui.label(
+        RichText::new(format!("#{:02X}{:02X}{:02X}", color[0], color[1], color[2]))
+            .size(12.5)
+            .monospace()
+            .color(TEXT_SECONDARY),
+    );
+}
+
+fn rate_short_label(label: &str) -> &str {
+    match label {
+        "1 000 Гц" => "1 кГц",
+        "2 000 Гц" => "2 кГц",
+        "4 000 Гц" => "4 кГц",
+        "8 000 Гц" => "8 кГц",
+        other => other,
+    }
+}
+
+fn rate_segmented(ui: &mut Ui, value: &mut u8, options: &[(u8, &str)]) {
+    Frame::new()
+        .fill(INSET)
+        .stroke(Stroke::new(1.0_f32, BORDER))
+        .corner_radius(6)
+        .inner_margin(Margin::same(3))
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
+                for &(code, label) in options {
+                    if theme::segmented_button(ui, *value == code, rate_short_label(label))
+                        .on_hover_text(label)
+                        .clicked()
+                    {
+                        *value = code;
+                    }
+                }
+            });
+        });
+    if !options.iter().any(|&(code, _)| code == *value) {
+        theme::badge(
+            ui,
+            &format!("Код {}", *value),
+            TEXT_SECONDARY,
+            INSET,
+            Some(BORDER),
+        );
+    }
 }
 
 fn performance(ui: &mut Ui, data: &Snapshot, draft: &mut Draft) -> Option<Change> {
@@ -1559,17 +1859,17 @@ fn performance(ui: &mut Ui, data: &Snapshot, draft: &mut Draft) -> Option<Change
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             if let Some(keyboard) = &data.keyboard {
-                ui.label(theme::heading("Параметры клавиатуры", 21.0));
+                ui.label(theme::heading("Параметры клавиатуры", 19.0));
+                ui.add_space(4.0);
                 return match (keyboard, &mut draft.keyboard) {
                     (Ok(saved), Some(settings)) => {
-                        ui.horizontal(|ui| {
-                            field_label(ui, "Частота опроса");
-                            choice(ui, "keyboard-rate", &mut settings.rate, KEYBOARD_RATES);
+                        theme::setting_row(ui, "Частота опроса", None, |ui| {
+                            rate_segmented(ui, &mut settings.rate, KEYBOARD_RATES);
                         });
-                        ui.horizontal(|ui| {
-                            field_label(ui, "Засыпание");
+                        theme::setting_row(ui, "Таймер засыпания", None, |ui| {
                             let mut seconds = settings.sleep_seconds;
                             egui::ComboBox::from_id_salt("keyboard-sleep")
+                                .width(190.0)
                                 .selected_text(sleep_label(seconds))
                                 .show_ui(ui, |ui| {
                                     for value in [0, 30, 60, 120, 180, 300, 600, 900, 1800] {
@@ -1582,7 +1882,7 @@ fn performance(ui: &mut Ui, data: &Snapshot, draft: &mut Draft) -> Option<Change
                                 });
                             settings.sleep_seconds = seconds;
                         });
-                        ui.separator();
+                        theme::divider(ui);
                         if ui.available_width() >= 570.0 {
                             ui.columns(2, |columns| {
                                 keyboard_modes(
@@ -1603,47 +1903,47 @@ fn performance(ui: &mut Ui, data: &Snapshot, draft: &mut Draft) -> Option<Change
                         edit_buttons(ui, *saved, settings).then_some(Change::Keyboard(*settings))
                     }
                     (Err(error), _) => {
-                        ui.label(RichText::new(error).color(ERROR));
+                        theme::notice_banner(ui, true, error);
                         None
                     }
                     _ => None,
                 };
             }
-            ui.label(theme::heading("Параметры мыши", 21.0));
+            ui.label(theme::heading("Параметры мыши", 19.0));
+            ui.add_space(4.0);
             match &data.mouse {
                 Some(Ok(mouse)) => {
                     if let (Some(saved), Some(settings)) = (mouse.performance, &mut draft.mouse) {
-                        egui::Grid::new("mouse")
-                            .num_columns(2)
-                            .spacing([20.0, 7.0])
-                            .show(ui, |ui| {
-                                field_label(ui, "Частота опроса");
-                                choice(
-                                    ui,
-                                    "mouse-rate",
-                                    &mut settings.rate,
-                                    &MOUSE_RATES[..mouse.rate_count],
-                                );
-                                ui.end_row();
-                                field_label(ui, "Ступень DPI");
-                                egui::ComboBox::from_id_salt("dpi-stage")
-                                    .width(186.0)
-                                    .selected_text(format!(
-                                        "{} из {}",
-                                        settings.stage + 1,
-                                        settings.stages
-                                    ))
-                                    .show_ui(ui, |ui| {
+                        theme::setting_row(ui, "Частота опроса", None, |ui| {
+                            rate_segmented(
+                                ui,
+                                &mut settings.rate,
+                                &MOUSE_RATES[..mouse.rate_count],
+                            );
+                        });
+                        theme::setting_row(ui, "Активная ступень DPI", None, |ui| {
+                            Frame::new()
+                                .fill(INSET)
+                                .stroke(Stroke::new(1.0_f32, BORDER))
+                                .corner_radius(6)
+                                .inner_margin(Margin::same(3))
+                                .show(ui, |ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
                                         for stage in 0..settings.stages {
-                                            ui.selectable_value(
-                                                &mut settings.stage,
-                                                stage,
-                                                (stage + 1).to_string(),
-                                            );
+                                            if theme::segmented_button(
+                                                ui,
+                                                settings.stage == stage,
+                                                &(stage + 1).to_string(),
+                                            )
+                                            .clicked()
+                                            {
+                                                settings.stage = stage;
+                                            }
                                         }
                                     });
-                                ui.end_row();
-                            });
+                                });
+                        });
                         let performance =
                             edit_buttons(ui, saved, settings).then_some(Change::Mouse(*settings));
                         let tuning = tuning_panel(ui, &mouse.tuning, &mut draft.tuning);
@@ -1655,11 +1955,11 @@ fn performance(ui: &mut Ui, data: &Snapshot, draft: &mut Draft) -> Option<Change
                         } else {
                             "Включите мышь или выведите её из сна, затем нажмите «Считать заново»."
                         })
-                        .color(MUTED),
+                        .color(TEXT_SECONDARY),
                     );
                 }
                 Some(Err(error)) => {
-                    ui.label(RichText::new(error).color(ERROR));
+                    theme::notice_banner(ui, true, error);
                 }
                 None => {}
             }
@@ -1674,22 +1974,23 @@ fn tuning_panel(
     draft: &mut Option<MouseTuning>,
 ) -> Option<Change> {
     let Some(tuning) = tuning else { return None };
-    ui.add_space(12.0);
-    ui.separator();
-    ui.label(theme::heading("Сенсор и кнопки", 20.0));
+    ui.add_space(10.0);
+    theme::divider(ui);
+    ui.label(theme::heading("Сенсор и кнопки", 18.0));
+    ui.add_space(4.0);
     let (saved, draft) = match (tuning, draft) {
         (Ok(saved), Some(draft)) => (*saved, draft),
         (Err(error), _) => {
-            ui.label(RichText::new(error).color(ERROR));
+            theme::notice_banner(ui, true, error);
             return None;
         }
         _ => return None,
     };
-    ui.checkbox(&mut draft.motion_sync, "Motion Sync");
-    ui.checkbox(&mut draft.angle_snapping, "Коррекция траектории");
-    ui.checkbox(&mut draft.ripple_control, "Сглаживание");
-    ui.horizontal(|ui| {
-        field_label(ui, "Задержка кнопок");
+    ui.spacing_mut().item_spacing.y = 8.0;
+    theme::toggle(ui, &mut draft.motion_sync, "Motion Sync");
+    theme::toggle(ui, &mut draft.angle_snapping, "Коррекция траектории");
+    theme::toggle(ui, &mut draft.ripple_control, "Сглаживание");
+    theme::setting_row(ui, "Задержка кнопок (Debounce)", None, |ui| {
         ui.add(
             egui::DragValue::new(&mut draft.debounce_ms)
                 .suffix(" мс")
@@ -1697,9 +1998,9 @@ fn tuning_panel(
                 .clamp_existing_to_range(false),
         );
     });
-    ui.horizontal(|ui| {
-        field_label(ui, "Отключение подсветки");
+    theme::setting_row(ui, "Отключение подсветки", None, |ui| {
         egui::ComboBox::from_id_salt("mouse-light-off-timer")
+            .width(190.0)
             .selected_text(sleep_label(u32::from(draft.lights_off_seconds)))
             .show_ui(ui, |ui| {
                 for value in [0, 10, 30, 60, 120, 300, 600, 900, 1800] {
@@ -1718,8 +2019,9 @@ fn tuning_panel(
 }
 
 fn keyboard_modes(ui: &mut Ui, win_lock: &mut bool, swap_wasd: &mut bool) {
-    ui.checkbox(win_lock, "Блокировать клавишу Windows");
-    ui.checkbox(swap_wasd, "Поменять местами WASD и стрелки");
+    ui.spacing_mut().item_spacing.y = 8.0;
+    theme::toggle(ui, win_lock, "Блокировать клавишу Windows");
+    theme::toggle(ui, swap_wasd, "Поменять местами WASD и стрелки");
 }
 
 fn sleep_label(seconds: u32) -> String {
@@ -1731,14 +2033,13 @@ fn sleep_label(seconds: u32) -> String {
 }
 
 fn keyboard_response(ui: &mut Ui, six_key: &mut bool, low_latency: &mut bool) {
-    ui.checkbox(six_key, "Ограничить одновременные нажатия до 6 клавиш");
-    ui.checkbox(low_latency, "Режим низкой задержки");
+    ui.spacing_mut().item_spacing.y = 8.0;
+    theme::toggle(ui, six_key, "Ограничить одновременные нажатия (6KRO)");
+    theme::toggle(ui, low_latency, "Режим низкой задержки");
 }
 
 fn edit_buttons<T: Copy + PartialEq>(ui: &mut Ui, saved: T, draft: &mut T) -> bool {
-    ui.add_space(5.0);
-    ui.separator();
-    ui.add_space(1.0);
+    theme::divider(ui);
     ui.horizontal(|ui| {
         let changed = *draft != saved;
         let apply =
@@ -1750,9 +2051,10 @@ fn edit_buttons<T: Copy + PartialEq>(ui: &mut Ui, saved: T, draft: &mut T) -> bo
     })
     .inner
 }
+
 fn choice(ui: &mut Ui, id: &str, value: &mut u8, options: &[(u8, &str)]) {
     egui::ComboBox::from_id_salt(id)
-        .width(186.0)
+        .width(210.0)
         .selected_text(choice_text(*value, options))
         .show_ui(ui, |ui| {
             for &(code, label) in options {

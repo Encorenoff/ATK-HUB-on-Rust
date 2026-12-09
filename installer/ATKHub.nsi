@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 
 !define APP "ATK Hub Rust"
 !define EXE "atk-hub-rs.exe"
-!define VERSION "0.5.1"
+!define VERSION "0.6.0"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ATKHubRust"
 
 Name "${APP}"
