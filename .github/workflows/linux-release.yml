@@ -136,6 +136,7 @@ jobs:
       - name: Upload or create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -143,8 +144,8 @@ jobs:
           else
             TAG="${INPUT_TAG}"
           fi
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-assets/* --clobber
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-assets/* --repo "${GH_REPO}" --clobber
           else
             cat > release-notes.md <<EOF
           Автоматическая Linux-сборка **ATK Hub Rust ${TAG}**.
@@ -158,6 +159,7 @@ jobs:
           Распакуйте \`ATK-Hub-Rust-*-linux-x86_64.tar.gz\`, при необходимости установите правила \`70-atk-hub-rs.rules\` в \`/etc/udev/rules.d/\` и запустите \`./atk-hub-rs\`.
           EOF
             gh release create "${TAG}" release-assets/* \
+              --repo "${GH_REPO}" \
               --title "ATK Hub Rust ${TAG}" \
               --notes-file release-notes.md
           fi
