@@ -52,11 +52,11 @@ fn settings(hid: &HidDevice, config: &[u8; 10]) -> Result<MouseSettings> {
     let rate = RATES
         .iter()
         .find_map(|&(code, rate)| (config[1] == code).then_some(rate))
-        .ok_or("Мышь Holtek вернула неизвестную частоту опроса")?;
+        .ok_or(tr!("Мышь Holtek вернула неизвестную частоту опроса"))?;
     let dpi = query(hid, 165)?;
     let (stages, stage) = (dpi[1], config[2]);
     if !(1..=8).contains(&stages) || stage >= stages {
-        return Err("Мышь Holtek вернула неверные ступени DPI".into());
+        return Err(tr!("Мышь Holtek вернула неверные ступени DPI").into());
     }
     Ok(MouseSettings {
         rate,
@@ -68,7 +68,7 @@ fn settings(hid: &HidDevice, config: &[u8; 10]) -> Result<MouseSettings> {
 pub fn apply(hid: &HidDevice, desired: MouseSettings) -> Result<()> {
     let old = settings(hid, &query(hid, 130)?)?;
     if old.stages != desired.stages || desired.stage >= old.stages {
-        return Err("Список ступеней DPI изменился. Считайте устройство заново.".into());
+        return Err(tr!("Список ступеней DPI изменился. Считайте устройство заново.").into());
     }
     if old.rate != desired.rate {
         let limit = if feature(hid, 128, &[])?[3] == 1 {
@@ -79,14 +79,16 @@ pub fn apply(hid: &HidDevice, desired: MouseSettings) -> Result<()> {
         let rate = RATES[..limit]
             .iter()
             .find_map(|&(code, rate)| (rate == desired.rate).then_some(code))
-            .ok_or("Этот режим подключения Holtek не поддерживает выбранную частоту")?;
+            .ok_or(tr!(
+                "Этот режим подключения Holtek не поддерживает выбранную частоту"
+            ))?;
         feature(hid, 32, &[0, 0, rate])?;
     }
     if old.stage != desired.stage {
         feature(hid, 33, &[0, 0, desired.stage])?;
     }
     if settings(hid, &query(hid, 130)?)? != desired {
-        return Err("Мышь Holtek вернула другие настройки".into());
+        return Err(tr!("Мышь Holtek вернула другие настройки").into());
     }
     Ok(())
 }
@@ -126,9 +128,9 @@ fn feature(hid: &HidDevice, command: u8, data: &[u8]) -> Result<[u8; 10]> {
         .map_err(|error| error.to_string())?;
     let bytes = input
         .get(usize::from(input[0] == 0)..size)
-        .ok_or("Мышь Holtek вернула пустой отчёт")?;
+        .ok_or(tr!("Мышь Holtek вернула пустой отчёт"))?;
     if bytes.len() < 4 {
-        return Err("Мышь Holtek вернула неполный отчёт".into());
+        return Err(tr!("Мышь Holtek вернула неполный отчёт").into());
     }
     let mut reply = [0; 10];
     let length = bytes.len().min(reply.len());
@@ -162,7 +164,8 @@ fn query(hid: &HidDevice, command: u8) -> Result<[u8; 10]> {
             return Ok(reply);
         }
     }
-    Err(format!(
-        "Мышь Holtek не ответила на команду 0x{command:02X}"
+    Err(tr_format!(
+        "Мышь Holtek не ответила на команду 0x{command:02X}",
+        "Holtek mouse did not respond to command 0x{command:02X}"
     ))
 }

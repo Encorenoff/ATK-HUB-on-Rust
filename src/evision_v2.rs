@@ -78,17 +78,23 @@ impl<'a> Transport<'a> {
                 continue;
             }
             if reply[2] == 255 {
-                return Err(format!("EVision V2 отклонил команду 0x{command:02X}"));
+                return Err(tr_format!(
+                    "EVision V2 отклонил команду 0x{command:02X}",
+                    "EVision V2 rejected command 0x{command:02X}"
+                ));
             }
             return Ok(reply[DATA..].to_vec());
         }
-        Err(format!("EVision V2 не ответил на команду 0x{command:02X}"))
+        Err(tr_format!(
+            "EVision V2 не ответил на команду 0x{command:02X}",
+            "EVision V2 did not respond to command 0x{command:02X}"
+        ))
     }
 
     fn data(&mut self, command: u8, offset: usize, length: usize) -> Result<Vec<u8>> {
         let mut bytes = self.exchange(command, offset, length, &[])?;
         if bytes.len() < length {
-            return Err("Клавиатура вернула неполный HID-отчёт".into());
+            return Err(tr!("Клавиатура вернула неполный HID-отчёт").into());
         }
         bytes.truncate(length);
         Ok(bytes)
@@ -133,7 +139,7 @@ pub fn write_light(hid: &HidDevice, wireless: bool, desired: Light) -> Result<()
         || desired.brightness > brightness
         || desired.speed > speed
     {
-        return Err("Недопустимые параметры подсветки EVision V2".into());
+        return Err(tr!("Недопустимые параметры подсветки EVision V2").into());
     }
     data[3] = desired.brightness;
     data[4] = speed - desired.speed;
@@ -141,7 +147,9 @@ pub fn write_light(hid: &HidDevice, wireless: bool, desired: Light) -> Result<()
     data[7..10].copy_from_slice(&desired.color);
     transport.exchange(WRITE_CONFIG, 0, data.len(), &data)?;
     if light(&transport.data(READ_CONFIG, 0, transport.payload)?, speed) != desired {
-        return Err("Клавиатура вернула другие параметры подсветки. Считайте её заново.".into());
+        return Err(
+            tr!("Клавиатура вернула другие параметры подсветки. Считайте её заново.").into(),
+        );
     }
     Ok(())
 }

@@ -11,10 +11,10 @@ pub enum Mode {
 
 fn compile(source: &str, mode: Mode) -> Result<String> {
     if source.len() > 8192 {
-        return Err("Сценарий Lua больше 8 КБ".into());
+        return Err(tr!("Сценарий Lua больше 8 КБ").into());
     }
     if source.contains("..") {
-        return Err("Lua-макросы поддерживают имена клавиш как строковые литералы. Операторы .. и ... недоступны.".into());
+        return Err(tr!("Lua-макросы поддерживают имена клавиш как строковые литералы. Операторы .. и ... недоступны.").into());
     }
     let output = Rc::new(RefCell::new(Vec::new()));
     let mut lua = Lua::empty();
@@ -30,7 +30,7 @@ fn compile(source: &str, mode: Mode) -> Result<String> {
                     let fail = |message| RuntimeError::from(std::io::Error::other(message));
                     let mut output = output.borrow_mut();
                     if output.len() >= 128 {
-                        return Err(fail("Слишком много действий в Lua-макросе").into());
+                        return Err(fail(tr!("Слишком много действий в Lua-макросе")).into());
                     }
                     if name == "wait" {
                         let delay = stack.consume::<u16>(ctx)?;
@@ -44,7 +44,7 @@ fn compile(source: &str, mode: Mode) -> Result<String> {
                                 .iter()
                                 .all(|byte| byte.is_ascii_graphic() && *byte != b'#')
                         {
-                            return Err(fail("Неверное имя клавиши или кнопки").into());
+                            return Err(fail(tr!("Неверное имя клавиши или кнопки")).into());
                         }
                         let key = std::str::from_utf8(key).unwrap();
                         let delay = delay.unwrap_or(0);
@@ -72,7 +72,7 @@ fn compile(source: &str, mode: Mode) -> Result<String> {
         let mut fuel = Fuel::with(1024);
         let done = lua.enter(|ctx| ctx.fetch(&executor).step(ctx, &mut fuel));
         if lua.total_memory() > 4 * 1024 * 1024 {
-            return Err("Сценарий Lua превысил лимит памяти".into());
+            return Err(tr!("Сценарий Lua превысил лимит памяти").into());
         }
         if done {
             lua.try_enter(|ctx| ctx.fetch(&executor).take_result::<()>(ctx)?)
@@ -80,7 +80,7 @@ fn compile(source: &str, mode: Mode) -> Result<String> {
             return Ok(output.borrow().join("\n"));
         }
     }
-    Err("Сценарий Lua превысил лимит инструкций".into())
+    Err(tr!("Сценарий Lua превысил лимит инструкций").into())
 }
 
 #[derive(Default)]
@@ -96,7 +96,7 @@ impl Editor {
         mode: Mode,
         validate: impl Fn(&str) -> Result<()>,
     ) -> Option<String> {
-        egui::CollapsingHeader::new("Lua-макрос").show(ui, |ui| {
+        egui::CollapsingHeader::new(tr!("Lua-макрос")).show(ui, |ui| {
             let hint = match mode {
                 Mode::Mouse => "tap(\"A\", 30), down(\"mouse:left\", 15), up(\"mouse:left\", 10), scroll(\"down\", 20)",
                 Mode::Keyboard => "tap(\"A\", 30), down(\"A\"), up(\"A\"), wait(100)",
@@ -105,19 +105,19 @@ impl Editor {
             ui.add(egui::TextEdit::multiline(&mut self.source).code_editor().desired_rows(4).desired_width(f32::INFINITY));
             let mut compiled = None;
             ui.horizontal_wrapped(|ui| {
-                if theme::action_compact(ui, "Открыть .lua", Some(theme::Icon::Folder), false, true).clicked()
-                    && let Some(path) = crate::tools_page::choose_file("Открыть Lua-макрос")
+                if theme::action_compact(ui, tr!("Открыть .lua"), Some(theme::Icon::Folder), false, true).clicked()
+                    && let Some(path) = crate::tools_page::choose_file(tr!("Открыть Lua-макрос"))
                 {
                     use std::io::Read;
                     let mut text = String::new();
                     self.error = std::fs::File::open(path).and_then(|file| file.take(8193).read_to_string(&mut text))
                         .map_err(|error| error.to_string()).and_then(|_| {
-                            if text.len() > 8192 { return Err("Сценарий Lua больше 8 КБ".into()); }
+                            if text.len() > 8192 { return Err(tr!("Сценарий Lua больше 8 КБ").into()); }
                             self.source = text;
                             Ok(())
                         }).err();
                 }
-                if theme::action_compact(ui, "Перенести в черновик", Some(theme::Icon::Check), true, !self.source.trim().is_empty()).clicked() {
+                if theme::action_compact(ui, tr!("Перенести в черновик"), Some(theme::Icon::Check), true, !self.source.trim().is_empty()).clicked() {
                     match compile(&self.source, mode).and_then(|text| validate(&text).map(|()| text)) {
                         Ok(text) => {
                             self.error = None;

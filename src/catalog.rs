@@ -43,7 +43,7 @@ impl Driver {
             Self::Bolutek => "Bolutek",
             Self::BitMouse => "BitMouse",
             Self::Bityuan => "Bityuan",
-            Self::Other("bityuan2") => "Bityuan (новый протокол)",
+            Self::Other("bityuan2") => tr!("Bityuan (новый протокол)"),
             Self::Evision => "EVision",
             Self::EvisionV2 => "EVision V2",
             Self::Holtek => "Holtek",

@@ -60,7 +60,7 @@ fn read_performance(hid: &HidDevice, wireless: bool) -> Result<KeyboardSettings>
 fn decode_performance(data: &[u8]) -> Result<KeyboardSettings> {
     let rate = *RATES
         .get(usize::from(data[22]))
-        .ok_or("Клавиатура EVision вернула неизвестную частоту опроса")?;
+        .ok_or(tr!("Клавиатура EVision вернула неизвестную частоту опроса"))?;
     let sleep = u16::from_le_bytes([data[13], data[14]]);
     Ok(KeyboardSettings {
         rate,
@@ -87,7 +87,7 @@ pub fn write_performance(
     let sleep = if settings.sleep_seconds == 0 {
         u16::MAX
     } else {
-        u16::try_from(settings.sleep_seconds).map_err(|_| "Таймер сна больше 65534 секунд")?
+        u16::try_from(settings.sleep_seconds).map_err(|_| tr!("Таймер сна больше 65534 секунд"))?
     };
     if saved.sleep_seconds != settings.sleep_seconds {
         next[13..15].copy_from_slice(&sleep.to_le_bytes());
@@ -107,7 +107,7 @@ pub fn write_performance(
     next[22] = RATES
         .iter()
         .position(|&rate| rate == settings.rate)
-        .ok_or("Неизвестная частота опроса")? as u8;
+        .ok_or(tr!("Неизвестная частота опроса"))? as u8;
     let length = payload_length(wireless);
     let parts: Vec<_> = before
         .chunks(length)
@@ -129,7 +129,7 @@ pub fn write_performance(
             )?;
         }
         if read_performance(hid, wireless)? != settings {
-            return Err("Клавиатура EVision вернула другие параметры".into());
+            return Err(tr!("Клавиатура EVision вернула другие параметры").into());
         }
         Ok(())
     })();
@@ -147,7 +147,10 @@ pub fn write_performance(
             .is_ok();
         }
         if !restored {
-            return Err(format!("{error}. Считайте текущие параметры заново."));
+            return Err(tr_format!(
+                "{error}. Считайте текущие параметры заново.",
+                "{error}. Reload current settings."
+            ));
         }
         return Err(error);
     }
@@ -157,7 +160,7 @@ pub fn write_performance(
 pub fn write_light(hid: &HidDevice, wireless: bool, light: Light) -> Result<()> {
     let mut data = config(hid, wireless)?;
     if light.mode != data[1] || light.brightness > 4 || light.speed > 4 {
-        return Err("Недопустимые параметры подсветки EVision".into());
+        return Err(tr!("Недопустимые параметры подсветки EVision").into());
     }
     data[2] = light.brightness;
     data[3] = 4 - light.speed;
@@ -165,7 +168,9 @@ pub fn write_light(hid: &HidDevice, wireless: bool, light: Light) -> Result<()> 
     data[6..9].copy_from_slice(&light.color);
     exchange(hid, wireless, WRITE_CONFIG, data.len(), 0, &data)?;
     if decode_light(&config(hid, wireless)?) != light {
-        return Err("Клавиатура вернула другие параметры подсветки. Считайте её заново.".into());
+        return Err(
+            tr!("Клавиатура вернула другие параметры подсветки. Считайте её заново.").into(),
+        );
     }
     Ok(())
 }
@@ -222,7 +227,10 @@ pub(crate) fn exchange(
         hid_reports::exchange::<64>(hid, &packet, timeout, |reply| valid(reply))?.to_vec()
     };
     if answer[3] == 255 {
-        return Err(format!("EVision отклонил команду 0x{command:02X}"));
+        return Err(tr_format!(
+            "EVision отклонил команду 0x{command:02X}",
+            "EVision rejected command 0x{command:02X}"
+        ));
     }
     Ok(answer)
 }

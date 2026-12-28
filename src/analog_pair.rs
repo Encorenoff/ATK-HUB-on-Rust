@@ -6,14 +6,16 @@ use crate::{
 use eframe::egui::{self, RichText, Ui};
 
 const SLOT_COUNT: u8 = 20;
-const MODES: &[(u8, &str)] = &[
-    (0, "Выключено"),
-    (1, "Приоритет глубины (RS)"),
-    (2, "Последняя клавиша (SOCD)"),
-    (3, "Первая клавиша (SOCD)"),
-    (4, "Вторая клавиша (SOCD)"),
-    (5, "Нейтральный режим (SOCD)"),
-];
+static MODES: std::sync::LazyLock<[(u8, &'static str); 6]> = std::sync::LazyLock::new(|| {
+    [
+        (0, tr!("Выключено")),
+        (1, tr!("Приоритет глубины (RS)")),
+        (2, tr!("Последняя клавиша (SOCD)")),
+        (3, tr!("Первая клавиша (SOCD)")),
+        (4, tr!("Вторая клавиша (SOCD)")),
+        (5, tr!("Нейтральный режим (SOCD)")),
+    ]
+});
 type Report = [u8; 32];
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -46,32 +48,32 @@ pub enum Command {
 
 pub fn run(device: &Device, command: Command) -> Result<Slot> {
     let (rows, columns) =
-        analog::matrix(device).ok_or("Магнитные пары недоступны для этой модели")?;
+        analog::matrix(device).ok_or(tr!("Магнитные пары недоступны для этой модели"))?;
     let session = Session::open(device)?;
     match command {
         Command::Read(slot) => read(&session, slot),
         Command::Apply(before, after) => {
             let slot = before.number;
             if read(&session, slot)?.raw[..24] != before.raw[..24] {
-                return Err("Настройки слота изменились. Считайте его заново.".into());
+                return Err(tr!("Настройки слота изменились. Считайте его заново.").into());
             }
             if before.pair().mode > 5
                 || after.mode > 5
                 || (before.pair().mode != 0 && before.raw[17] != 0)
             {
-                return Err("Редактор поддерживает пары RS и SOCD основного слоя".into());
+                return Err(tr!("Редактор поддерживает пары RS и SOCD основного слоя").into());
             }
             if after.mode != 0 {
                 if after.first == after.second {
-                    return Err("Выберите две разные клавиши".into());
+                    return Err(tr!("Выберите две разные клавиши").into());
                 }
                 for [row, col] in [after.first, after.second] {
                     if row >= rows || col >= columns {
-                        return Err("Клавиша за пределами матрицы".into());
+                        return Err(tr!("Клавиша за пределами матрицы").into());
                     }
                     let reply = session.keyboard_read(&[2, 150, 3, row, col], 5)?;
                     if !(1..=8000).contains(&u16::from_be_bytes([reply[5], reply[6]])) {
-                        return Err("Клавиатура не подтвердила позицию клавиши".into());
+                        return Err(tr!("Клавиатура не подтвердила позицию клавиши").into());
                     }
                 }
                 for other in (0..SLOT_COUNT).filter(|&id| id != slot) {
@@ -83,7 +85,11 @@ pub fn run(device: &Device, command: Command) -> Result<Slot> {
                             .iter()
                             .any(|key| *key == after.first || *key == after.second)
                     {
-                        return Err(format!("Клавиша уже входит в пару {}", other + 1));
+                        return Err(tr_format!(
+                            "Клавиша уже входит в пару {}",
+                            "Key already assigned to pair {}",
+                            other + 1
+                        ));
                     }
                 }
             }
@@ -100,7 +106,7 @@ pub fn run(device: &Device, command: Command) -> Result<Slot> {
                 if verified(result.pair(), after) {
                     Ok(result)
                 } else {
-                    Err("Клавиатура вернула другие параметры пары".into())
+                    Err(tr!("Клавиатура вернула другие параметры пары").into())
                 }
             });
             match applied {
@@ -112,7 +118,10 @@ pub fn run(device: &Device, command: Command) -> Result<Slot> {
                     Err(if restored {
                         error
                     } else {
-                        format!("{error}. Считайте состояние пары заново.")
+                        tr_format!(
+                            "{error}. Считайте состояние пары заново.",
+                            "{error}. Read the pair again."
+                        )
                     })
                 }
             }
@@ -126,7 +135,7 @@ fn verified(actual: Pair, desired: Pair) -> bool {
 
 fn read(session: &Session, slot: u8) -> Result<Slot> {
     if slot >= SLOT_COUNT {
-        return Err("Слот пары отсутствует".into());
+        return Err(tr!("Слот пары отсутствует").into());
     }
     let raw = session.keyboard_read(&[2, 150, 32, 0, 0, 1, slot, slot], 7)?;
     Ok(Slot { number: slot, raw })
@@ -162,12 +171,12 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Пары клавиш RS и SOCD", 19.0));
+                ui.label(theme::heading(tr!("Пары клавиш RS и SOCD"), 19.0));
                 ui.add_space(4.0);
                 let before = self.slot;
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        RichText::new("Слот основного слоя")
+                        RichText::new(tr!("Слот основного слоя"))
                             .size(13.5)
                             .color(theme::TEXT_SECONDARY),
                     );
@@ -189,7 +198,7 @@ impl Editor {
                     }
                     if theme::action_compact(
                         ui,
-                        "Считать пару",
+                        tr!("Считать пару"),
                         Some(theme::Icon::Reload),
                         false,
                         !self.dirty(),
@@ -205,18 +214,18 @@ impl Editor {
                     let slot = self.saved?;
                     if slot.pair().mode > 5 || (slot.pair().mode != 0 && slot.raw[17] != 0) {
                         ui.label(
-                            RichText::new("В слоте настроен другой режим или слой.")
+                            RichText::new(tr!("В слоте настроен другой режим или слой."))
                                 .color(theme::TEXT_SECONDARY),
                         );
                         return None;
                     }
                     theme::divider(ui);
-                    theme::setting_row(ui, "Режим пары", None, |ui| {
+                    theme::setting_row(ui, tr!("Режим пары"), None, |ui| {
                         egui::ComboBox::from_id_salt("magnetic-pair-mode")
                             .width(210.0)
                             .selected_text(MODES[usize::from(self.draft.mode)].1)
                             .show_ui(ui, |ui| {
-                                for &(mode, label) in MODES {
+                                for &(mode, label) in MODES.iter() {
                                     ui.selectable_value(&mut self.draft.mode, mode, label);
                                 }
                             });
@@ -227,16 +236,27 @@ impl Editor {
                             .enumerate()
                         {
                             ui.push_id(index, |ui| {
-                                theme::setting_row(ui, &format!("Клавиша {}", index + 1), None, |ui| {
-                                    analog::dimension(ui, "row", "Ряд", &mut position[0], rows);
-                                    analog::dimension(
-                                        ui,
-                                        "column",
-                                        "Столбец",
-                                        &mut position[1],
-                                        columns,
-                                    );
-                                });
+                                theme::setting_row(
+                                    ui,
+                                    &tr_format!("Клавиша {}", "Key {}", index + 1),
+                                    None,
+                                    |ui| {
+                                        analog::dimension(
+                                            ui,
+                                            "row",
+                                            tr!("Ряд"),
+                                            &mut position[0],
+                                            rows,
+                                        );
+                                        analog::dimension(
+                                            ui,
+                                            "column",
+                                            tr!("Столбец"),
+                                            &mut position[1],
+                                            columns,
+                                        );
+                                    },
+                                );
                             });
                         }
                     }
@@ -246,7 +266,7 @@ impl Editor {
                         let valid = self.draft.mode == 0 || self.draft.first != self.draft.second;
                         if theme::action(
                             ui,
-                            "Применить",
+                            tr!("Применить"),
                             Some(theme::Icon::Check),
                             true,
                             dirty && valid,
@@ -255,7 +275,8 @@ impl Editor {
                         {
                             return Some(Command::Apply(slot, self.draft));
                         }
-                        if theme::action(ui, "Отменить", None, false, dirty).clicked() {
+                        if theme::action(ui, tr!("Отменить"), None, false, dirty).clicked()
+                        {
                             self.draft = slot.pair();
                         }
                         None

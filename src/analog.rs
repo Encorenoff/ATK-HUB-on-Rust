@@ -61,7 +61,7 @@ impl Range {
             || value.step == 0
             || value.step > value.max - value.min
         {
-            return Err("Клавиатура вернула неподдерживаемый диапазон хода".into());
+            return Err(tr!("Клавиатура вернула неподдерживаемый диапазон хода").into());
         }
         Ok(value)
     }
@@ -93,13 +93,14 @@ pub struct Draft {
 }
 
 pub fn run(device: &Device, command: Command) -> Result<KeyState> {
-    let (rows, columns) = matrix(device).ok_or("Для этой клавиатуры настройки хода недоступны")?;
+    let (rows, columns) =
+        matrix(device).ok_or(tr!("Для этой клавиатуры настройки хода недоступны"))?;
     let position = match command {
         Command::Read(position) => position,
         Command::Write(state, _) => state.position,
     };
     if position.row >= rows || position.column >= columns {
-        return Err("Позиция за пределами матрицы клавиатуры".into());
+        return Err(tr!("Позиция за пределами матрицы клавиатуры").into());
     }
     let session = Session::open(device)?;
     let limits = session.keyboard_read(&[2, 150, 36], 3)?;
@@ -111,13 +112,13 @@ pub fn run(device: &Device, command: Command) -> Result<KeyState> {
         dead_zone: read_dead_zone(&session).ok(),
     };
     if state.saved.actuation == 0 || state.saved.actuation > state.travel.max {
-        return Err("Клавиатура не подтвердила клавишу в этой позиции".into());
+        return Err(tr!("Клавиатура не подтвердила клавишу в этой позиции").into());
     }
     let Command::Write(expected, desired) = command else {
         return Ok(state);
     };
     if state != expected {
-        return Err("Параметры клавиши изменились. Считайте их заново.".into());
+        return Err(tr!("Параметры клавиши изменились. Считайте их заново.").into());
     }
     let old = state.saved;
     if old != desired.key {
@@ -130,19 +131,20 @@ pub fn run(device: &Device, command: Command) -> Result<KeyState> {
     if let Some((before, after)) = zones {
         for (before, after) in [(before.top, after.top), (before.bottom, after.bottom)] {
             if before != after && !state.rapid.permits(after) {
-                return Err(
+                return Err(tr!(
                     "Мёртвая зона выходит за поддерживаемый диапазон или не совпадает с шагом"
-                        .into(),
-                );
+                )
+                .into());
             }
         }
     }
     let mut zone_attempted = false;
     let result = write(&session, position, old, desired.key).and_then(|()| {
         if old != desired.key && read(&session, position)? != desired.key {
-            return Err(
-                "Клавиатура вернула другие параметры Rapid Trigger или точки срабатывания".into(),
-            );
+            return Err(tr!(
+                "Клавиатура вернула другие параметры Rapid Trigger или точки срабатывания"
+            )
+            .into());
         }
         if let Some((_, after)) = zones {
             zone_attempted = true;
@@ -160,7 +162,10 @@ pub fn run(device: &Device, command: Command) -> Result<KeyState> {
         return Err(if restored {
             error
         } else {
-            format!("{error}. Не удалось подтвердить восстановление клавиши")
+            tr_format!(
+                "{error}. Не удалось подтвердить восстановление клавиши",
+                "{error}. Could not confirm key restoration"
+            )
         });
     }
     state.saved = desired.key;
@@ -175,7 +180,7 @@ fn read_dead_zone(session: &Session) -> Result<DeadZone> {
         bottom: word(&reply, 5),
     };
     if zone.top > 8000 || zone.bottom > 8000 {
-        return Err("Клавиатура вернула неверные мёртвые зоны".into());
+        return Err(tr!("Клавиатура вернула неверные мёртвые зоны").into());
     }
     Ok(zone)
 }
@@ -185,21 +190,22 @@ fn write_dead_zone(session: &Session, zone: DeadZone) -> Result<()> {
     let [bh, bl] = zone.bottom.to_be_bytes();
     session.keyboard_matching(&[3, 150, 11, th, tl, bh, bl], 3)?;
     if read_dead_zone(session)? != zone {
-        return Err("Клавиатура вернула другие мёртвые зоны".into());
+        return Err(tr!("Клавиатура вернула другие мёртвые зоны").into());
     }
     Ok(())
 }
 
 fn validate(old: Thresholds, desired: Thresholds, travel: Range, rapid: Range) -> Result<()> {
     if old.mode > 1 || desired.mode > 1 {
-        return Err(
-            "Прошивка использует особый режим Rapid Trigger. Его настройка пока недоступна.".into(),
-        );
+        return Err(tr!(
+            "Прошивка использует особый режим Rapid Trigger. Его настройка пока недоступна."
+        )
+        .into());
     }
     if (old.actuation != desired.actuation && !travel.permits(desired.actuation))
         || (desired.mode != 0 && (!rapid.permits(desired.press) || !rapid.permits(desired.release)))
     {
-        return Err("Значения выходят за диапазон или не совпадают с шагом клавиатуры".into());
+        return Err(tr!("Значения выходят за диапазон или не совпадают с шагом клавиатуры").into());
     }
     Ok(())
 }
@@ -241,58 +247,6 @@ fn word(bytes: &[u8; 32], offset: usize) -> u16 {
     u16::from_be_bytes([bytes[offset], bytes[offset + 1]])
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rapid_trigger_uses_the_reported_increment() {
-        let range = Range {
-            min: 50,
-            max: 4000,
-            step: 100,
-        };
-        let saved = Thresholds {
-            actuation: 1250,
-            release: 0,
-            press: 0,
-            mode: 0,
-        };
-        assert!(validate(saved, saved, range, range).is_ok());
-        let enabled = Thresholds {
-            release: 250,
-            press: 150,
-            mode: 1,
-            ..saved
-        };
-        assert!(validate(saved, enabled, range, range).is_ok());
-        assert!(
-            validate(
-                saved,
-                Thresholds {
-                    press: 100,
-                    ..enabled
-                },
-                range,
-                range
-            )
-            .is_err()
-        );
-        assert!(
-            validate(
-                saved,
-                Thresholds {
-                    actuation: 4000,
-                    ..enabled
-                },
-                range,
-                range
-            )
-            .is_ok()
-        );
-    }
-}
-
 #[derive(Default)]
 pub struct Editor {
     position: Position,
@@ -318,29 +272,32 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Точка срабатывания и Rapid Trigger", 19.0));
+                ui.label(theme::heading(
+                    tr!("Точка срабатывания и Rapid Trigger"),
+                    19.0,
+                ));
                 ui.add_space(4.0);
                 let previous = self.position;
                 let clicked = ui
                     .horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new("Позиция в матрице")
+                            RichText::new(tr!("Позиция в матрице"))
                                 .size(13.5)
                                 .color(theme::TEXT_SECONDARY),
                         );
                         ui.add_enabled_ui(!self.dirty(), |ui| {
-                            dimension(ui, "analog-row", "Ряд", &mut self.position.row, rows);
+                            dimension(ui, "analog-row", tr!("Ряд"), &mut self.position.row, rows);
                             dimension(
                                 ui,
                                 "analog-column",
-                                "Столбец",
+                                tr!("Столбец"),
                                 &mut self.position.column,
                                 columns,
                             );
                         });
                         theme::action_compact(
                             ui,
-                            "Считать клавишу",
+                            tr!("Считать клавишу"),
                             Some(theme::Icon::Reload),
                             false,
                             !self.dirty(),
@@ -357,9 +314,9 @@ impl Editor {
                 }
                 let Some((state, mut draft)) = self.state.zip(self.draft) else {
                     ui.label(
-                        RichText::new(
-                            "Выберите ряд и столбец. Нумерация соответствует аппаратной матрице.",
-                        )
+                        RichText::new(tr!(
+                            "Выберите ряд и столбец. Нумерация соответствует аппаратной матрице."
+                        ))
                         .size(13.0)
                         .color(theme::TEXT_SECONDARY),
                     );
@@ -371,7 +328,12 @@ impl Editor {
                 let editable = state.saved.mode <= 1;
                 ui.add_enabled_ui(editable, |ui| {
                     let draft = &mut draft.key;
-                    distance(ui, "Точка срабатывания", &mut draft.actuation, state.travel);
+                    distance(
+                        ui,
+                        tr!("Точка срабатывания"),
+                        &mut draft.actuation,
+                        state.travel,
+                    );
                     let mut enabled = draft.mode == 1;
                     if theme::toggle(ui, &mut enabled, "Rapid Trigger").changed() {
                         draft.mode = enabled.into();
@@ -385,15 +347,15 @@ impl Editor {
                         }
                     }
                     if enabled {
-                        distance(ui, "Повторное нажатие", &mut draft.press, state.rapid);
-                        distance(ui, "Отпускание", &mut draft.release, state.rapid);
+                        distance(ui, tr!("Повторное нажатие"), &mut draft.press, state.rapid);
+                        distance(ui, tr!("Отпускание"), &mut draft.release, state.rapid);
                     }
                 });
                 if let Some(zone) = &mut draft.dead_zone {
                     theme::divider(ui);
-                    theme::section_label(ui, "МЁРТВЫЕ ЗОНЫ КЛАВИАТУРЫ");
-                    distance(ui, "У верхней границы", &mut zone.top, state.rapid);
-                    distance(ui, "У нижней границы", &mut zone.bottom, state.rapid);
+                    theme::section_label(ui, tr!("МЁРТВЫЕ ЗОНЫ КЛАВИАТУРЫ"));
+                    distance(ui, tr!("У верхней границы"), &mut zone.top, state.rapid);
+                    distance(ui, tr!("У нижней границы"), &mut zone.bottom, state.rapid);
                 }
                 let validation = if draft.key != state.saved {
                     validate(state.saved, draft.key, state.travel, state.rapid)
@@ -410,13 +372,14 @@ impl Editor {
                     .horizontal_wrapped(|ui| {
                         let save = theme::action(
                             ui,
-                            "Применить",
+                            tr!("Применить"),
                             Some(theme::Icon::Check),
                             true,
                             changed && validation.is_ok(),
                         )
                         .clicked();
-                        if theme::action(ui, "Отменить", None, false, changed).clicked() {
+                        if theme::action(ui, tr!("Отменить"), None, false, changed).clicked()
+                        {
                             draft = state.into();
                         }
                         save.then_some(Command::Write(state, draft))
@@ -495,7 +458,8 @@ fn travel_diagram(ui: &mut Ui, state: KeyState, draft: Draft) {
     let act_x = x_for(draft.key.actuation);
     if draft.key.mode == 1 {
         let rt_left = x_for(draft.key.actuation.saturating_sub(draft.key.release));
-        let rt_right = x_for((draft.key.actuation.saturating_add(draft.key.press)).min(state.travel.max));
+        let rt_right =
+            x_for((draft.key.actuation.saturating_add(draft.key.press)).min(state.travel.max));
         painter.rect_filled(
             egui::Rect::from_min_max(
                 egui::pos2(rt_left, track.top()),
@@ -524,21 +488,28 @@ fn travel_diagram(ui: &mut Ui, state: KeyState, draft: Draft) {
     painter.text(
         egui::pos2(track.left(), rect.top() + 12.0),
         Align2::LEFT_CENTER,
-        "0.00 мм",
+        tr!("0.00 мм"),
         font.clone(),
         theme::MUTED,
     );
     painter.text(
-        egui::pos2(act_x.clamp(track.left() + 42.0, track.right() - 42.0), rect.top() + 12.0),
+        egui::pos2(
+            act_x.clamp(track.left() + 42.0, track.right() - 42.0),
+            rect.top() + 12.0,
+        ),
         Align2::CENTER_CENTER,
-        format!("{:.2} мм", f32::from(draft.key.actuation) / 1000.0),
+        tr_format!(
+            "{:.2} мм",
+            "{:.2} mm",
+            f32::from(draft.key.actuation) / 1000.0
+        ),
         font.clone(),
         theme::ACCENT,
     );
     painter.text(
         egui::pos2(track.right(), rect.top() + 12.0),
         Align2::RIGHT_CENTER,
-        format!("{:.2} мм", max_travel / 1000.0),
+        tr_format!("{:.2} мм", "{:.2} mm", max_travel / 1000.0),
         font,
         theme::MUTED,
     );
@@ -551,10 +522,10 @@ fn distance(ui: &mut Ui, title: &str, value: &mut u16, range: Range) {
                 .range(range.min..=range.max)
                 .clamp_existing_to_range(false)
                 .speed(range.step)
-                .custom_formatter(|value, _| format!("{:.3} мм", value / 1000.0))
+                .custom_formatter(|value, _| tr_format!("{:.3} мм", "{:.3} mm", value / 1000.0))
                 .custom_parser(|text| {
                     text.trim()
-                        .trim_end_matches("мм")
+                        .trim_end_matches(tr!("мм"))
                         .trim()
                         .replace(',', ".")
                         .parse::<f64>()
@@ -570,4 +541,56 @@ fn distance(ui: &mut Ui, title: &str, value: &mut u16, range: Range) {
             };
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rapid_trigger_uses_the_reported_increment() {
+        let range = Range {
+            min: 50,
+            max: 4000,
+            step: 100,
+        };
+        let saved = Thresholds {
+            actuation: 1250,
+            release: 0,
+            press: 0,
+            mode: 0,
+        };
+        assert!(validate(saved, saved, range, range).is_ok());
+        let enabled = Thresholds {
+            release: 250,
+            press: 150,
+            mode: 1,
+            ..saved
+        };
+        assert!(validate(saved, enabled, range, range).is_ok());
+        assert!(
+            validate(
+                saved,
+                Thresholds {
+                    press: 100,
+                    ..enabled
+                },
+                range,
+                range
+            )
+            .is_err()
+        );
+        assert!(
+            validate(
+                saved,
+                Thresholds {
+                    actuation: 4000,
+                    ..enabled
+                },
+                range,
+                range
+            )
+            .is_ok()
+        );
+    }
 }

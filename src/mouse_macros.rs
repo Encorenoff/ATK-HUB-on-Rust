@@ -27,18 +27,18 @@ pub fn address(slot: u8) -> u16 {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Macro> {
-    let count = usize::from(*bytes.first().ok_or("Мышь вернула пустой отчёт")?);
+    let count = usize::from(*bytes.first().ok_or(tr!("Мышь вернула пустой отчёт"))?);
     if count == 0 || bytes.iter().all(|&byte| byte == 0xff) {
         return Ok(Macro { bytes: Vec::new() });
     }
     if count > MAX_EVENTS {
-        return Err("Количество действий в памяти мыши выходит за пределы формата".into());
+        return Err(tr!("Количество действий в памяти мыши выходит за пределы формата").into());
     }
     let payload = bytes
         .get(..1 + count * 5)
-        .ok_or("Мышь вернула неполный макрос")?;
+        .ok_or(tr!("Мышь вернула неполный макрос"))?;
     if bytes.get(payload.len()) != Some(&checksum(payload)) {
-        return Err("Контрольная сумма макроса мыши не совпадает".into());
+        return Err(tr!("Контрольная сумма макроса мыши не совпадает").into());
     }
     Ok(Macro {
         bytes: payload[1..].to_vec(),
@@ -69,7 +69,13 @@ fn parse(script: &str) -> Result<Macro> {
         if text.is_empty() {
             continue;
         }
-        let invalid = || format!("Строка {}: неверное действие или задержка", line + 1);
+        let invalid = || {
+            tr_format!(
+                "Строка {}: неверное действие или задержка",
+                "Line {}: invalid action or delay",
+                line + 1
+            )
+        };
         let parts: Vec<_> = text.split_whitespace().collect();
         let delay: u16 = parts
             .last()
@@ -140,7 +146,10 @@ fn parse(script: &str) -> Result<Macro> {
             _ => return Err(invalid()),
         }
         if bytes.len() / 5 > MAX_EVENTS {
-            return Err(format!("В один слот помещается до {MAX_EVENTS} действий"));
+            return Err(tr_format!(
+                "В один слот помещается до {MAX_EVENTS} действий",
+                "A slot holds up to {MAX_EVENTS} actions"
+            ));
         }
     }
     Ok(Macro { bytes })
@@ -239,7 +248,7 @@ impl Editor {
         let original_slot = self.slot;
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                RichText::new("Слот")
+                RichText::new(tr!("Слот"))
                     .size(13.5)
                     .color(theme::TEXT_SECONDARY),
             );
@@ -250,13 +259,12 @@ impl Editor {
                         ui.selectable_value(&mut self.slot, index, format!("M{}", index + 1));
                     }
                 });
-            if self.slot == original_slot && self.loaded.is_none() {
-                if theme::action_compact(ui, "Считать слот", Some(theme::Icon::Reload), true, true)
+            if self.slot == original_slot && self.loaded.is_none()
+                && theme::action_compact(ui, tr!("Считать слот"), Some(theme::Icon::Reload), true, true)
                     .clicked()
                 {
                     return Some(Command::Read(self.slot));
                 }
-            }
             None
         })
         .inner
@@ -267,7 +275,7 @@ impl Editor {
             let saved = self.loaded.as_ref()?;
             ui.add_space(4.0);
             ui.label(
-                RichText::new("Одна команда на строку: tap A 20, down mouse:back 50, up mouse:back 10 или scroll down 25 (задержка в мс).")
+                RichText::new(tr!("Одна команда на строку: tap A 20, down mouse:back 50, up mouse:back 10 или scroll down 25 (задержка в мс)."))
                     .size(12.5)
                     .color(theme::TEXT_SECONDARY),
             );
@@ -300,7 +308,7 @@ impl Editor {
                     .map_or(0, |value| MAX_EVENTS - value.bytes.len() / 5);
                 if theme::action(
                     ui,
-                    "Записать действия",
+                    tr!("Записать действия"),
                     Some(theme::Icon::Record),
                     false,
                     free >= 2,
@@ -310,9 +318,9 @@ impl Editor {
                     self.recording = Some(Recording::new(free));
                 }
                 let apply =
-                    theme::action(ui, "Записать слот", Some(theme::Icon::Check), true, changed)
+                    theme::action(ui, tr!("Записать слот"), Some(theme::Icon::Check), true, changed)
                         .clicked();
-                if theme::action(ui, "Отменить", None, false, self.script != script(saved))
+                if theme::action(ui, tr!("Отменить"), None, false, self.script != script(saved))
                     .clicked()
                 {
                     self.script = script(saved);
@@ -349,7 +357,7 @@ impl Recording {
         ui.horizontal(|ui| {
             let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 20.0), egui::Sense::hover());
             ui.painter().circle_filled(dot.center(), 4.5, theme::ERROR);
-            ui.label(theme::heading("Запись макроса", 19.0));
+            ui.label(theme::heading(tr!("Запись макроса"), 19.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 theme::badge(
                     ui,
@@ -362,7 +370,7 @@ impl Recording {
         });
         ui.label(
             RichText::new(
-                "Нажимайте клавиши в окне. Щелчки и прокрутка записываются внутри поля ниже. Esc завершает запись.",
+                tr!("Нажимайте клавиши в окне. Щелчки и прокрутка записываются внутри поля ниже. Esc завершает запись."),
             )
             .size(13.0)
             .color(theme::TEXT_SECONDARY),
@@ -389,7 +397,7 @@ impl Recording {
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            "Поле захвата кнопок и прокрутки мыши",
+            tr!("Поле захвата кнопок и прокрутки мыши"),
             egui::FontId::new(14.0, theme::semibold()),
             if response.hovered() {
                 theme::TEXT
@@ -398,8 +406,14 @@ impl Recording {
             },
         );
         ui.add_space(6.0);
-        let done =
-            theme::action(ui, "Завершить запись", Some(theme::Icon::Check), true, true).clicked();
+        let done = theme::action(
+            ui,
+            tr!("Завершить запись"),
+            Some(theme::Icon::Check),
+            true,
+            true,
+        )
+        .clicked();
         let (focused, events, pointer) = ui.input(|input| {
             (
                 input.focused,

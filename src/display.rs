@@ -34,7 +34,7 @@ pub fn run(command: Command, product: u16, mut progress: impl FnMut(u8)) -> Resu
             .collect());
     }
     if product != crate::devices::DISPLAY_PRODUCT {
-        return Err("Дисплей этой модели не поддерживается".into());
+        return Err(tr!("Дисплей этой модели не поддерживается").into());
     }
     let device = hid_reports::open(product, REPORT)?;
     let slot = match &command {
@@ -43,7 +43,7 @@ pub fn run(command: Command, product: u16, mut progress: impl FnMut(u8)) -> Resu
     };
     let info = exchange(&device, packet(14), 3_000)?;
     if info[18..22] != [1, 64, 0, 172] {
-        return Err("Размер дисплея отличается от 320 × 172".into());
+        return Err(tr!("Размер дисплея отличается от 320 × 172").into());
     }
     let table = exchange(&device, packet(54), 3_000)?;
     let address = slot_address(&table, usize::from(slot - 3))?;
@@ -71,11 +71,14 @@ pub fn run(command: Command, product: u16, mut progress: impl FnMut(u8)) -> Resu
                     reply = exchange(&device, query, 500);
                 }
                 let reply = reply.map_err(|error| {
-                    format!("{error}. Эта версия прошивки может не поддерживать чтение экрана.")
+                    tr_format!(
+                        "{error}. Эта версия прошивки может не поддерживать чтение экрана.",
+                        "{error}. This firmware may not support reading the screen."
+                    )
                 })?;
                 let size = usize::from(reply[4] & 127);
                 if !(1..=usize::from(query[4])).contains(&size) {
-                    return Err("Дисплей вернул неверный размер данных".into());
+                    return Err(tr!("Дисплей вернул неверный размер данных").into());
                 }
                 data.extend_from_slice(&reply[9..9 + size]);
                 report(data.len());
@@ -84,7 +87,7 @@ pub fn run(command: Command, product: u16, mut progress: impl FnMut(u8)) -> Resu
         }
         Command::Write(_, data) => {
             if data.len() != LENGTH {
-                return Err("Размер изображения не совпадает с размером дисплея".into());
+                return Err(tr!("Размер изображения не совпадает с размером дисплея").into());
             }
             let mut prepare = packet(9);
             prepare[3] = 1;
@@ -154,12 +157,12 @@ fn slot_address(table: &[u8; 42], slot: usize) -> Result<u32> {
     let address = addresses[slot];
     let extent = LENGTH.next_multiple_of(4096) as u64;
     if address == 0 || address % 4096 != 0 || address + extent > (1_u64 << 32) {
-        return Err("Дисплей вернул недопустимый адрес памяти".into());
+        return Err(tr!("Дисплей вернул недопустимый адрес памяти").into());
     }
     if addresses.iter().enumerate().any(|(index, &other)| {
         index != slot && other != 0 && other < address + extent && address < other + extent
     }) {
-        return Err("Области памяти дисплея пересекаются".into());
+        return Err(tr!("Области памяти дисплея пересекаются").into());
     }
     Ok(address as u32)
 }
@@ -183,7 +186,7 @@ fn exchange(device: &HidDevice, mut data: [u8; 42], timeout_ms: u64) -> Result<[
     })?;
     if !(reply[2] == 39 || (data[1] == 14 && reply[2] == 40)) || checksum(&reply[..41]) != reply[41]
     {
-        return Err("Дисплей вернул повреждённый пакет".into());
+        return Err(tr!("Дисплей вернул повреждённый пакет").into());
     }
     Ok(reply)
 }

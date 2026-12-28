@@ -34,7 +34,7 @@ pub enum Outcome {
 
 pub fn run(device: &Device, command: Command, mut progress: impl FnMut(u8)) -> Result<Outcome> {
     if !supported(device) {
-        return Err("Этот приёмник пока нельзя сопрягать из приложения".into());
+        return Err(tr!("Этот приёмник пока нельзя сопрягать из приложения").into());
     }
     if command.cancelled.load(Ordering::Relaxed) {
         return Ok(Outcome::Cancelled);
@@ -63,7 +63,7 @@ pub fn run(device: &Device, command: Command, mut progress: impl FnMut(u8)) -> R
         progress(WINDOW.saturating_sub(start.elapsed()).as_secs() as u8);
         std::thread::sleep(Duration::from_millis(500));
     }
-    Err("Приёмник не подтвердил сопряжение за 30 секунд".into())
+    Err(tr!("Приёмник не подтвердил сопряжение за 30 секунд").into())
 }
 
 static MODELS: LazyLock<Vec<(&'static str, [u8; 2])>> = LazyLock::new(|| {
@@ -102,11 +102,11 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Сопряжение мыши", 19.0));
+                ui.label(theme::heading(tr!("Сопряжение мыши"), 19.0));
                 ui.label(
-                    RichText::new(
-                        "Переведите мышь в режим сопряжения 2,4 ГГц после запуска поиска.",
-                    )
+                    RichText::new(tr!(
+                        "Переведите мышь в режим сопряжения 2,4 ГГц после запуска поиска."
+                    ))
                     .size(13.0)
                     .color(theme::TEXT_SECONDARY),
                 );
@@ -115,12 +115,12 @@ impl Editor {
                     ui.add(
                         egui::ProgressBar::new(f32::from(self.seconds) / 30.0)
                             .fill(theme::ACCENT)
-                            .text(format!("Осталось {} с", self.seconds)),
+                            .text(tr_format!("Осталось {} с", "{} s left", self.seconds)),
                     );
                     ui.add_space(6.0);
                     if theme::action(
                         ui,
-                        "Прекратить ожидание",
+                        tr!("Прекратить ожидание"),
                         None,
                         false,
                         !cancel.load(Ordering::Relaxed),
@@ -134,27 +134,30 @@ impl Editor {
                 if let Some(outcome) = &self.outcome {
                     match outcome {
                         Outcome::Paired => {
-                            theme::notice_banner(ui, false, "Приёмник подтвердил сопряжение")
+                            theme::notice_banner(ui, false, tr!("Приёмник подтвердил сопряжение"))
                         }
                         Outcome::Cancelled => {
-                            ui.label(RichText::new("Ожидание остановлено").color(theme::TEXT_SECONDARY));
+                            ui.label(
+                                RichText::new(tr!("Ожидание остановлено"))
+                                    .color(theme::TEXT_SECONDARY),
+                            );
                         }
                     }
                     ui.add_space(4.0);
                 }
                 if device.is_compx() {
-                    theme::setting_row(ui, "Модель мыши", None, |ui| {
+                    theme::setting_row(ui, tr!("Модель мыши"), None, |ui| {
                         egui::ComboBox::from_id_salt("pair-model")
                             .width(230.0)
-                            .selected_text(
-                                self.model
-                                    .map_or("Определить модель автоматически", |index| MODELS[index].0),
-                            )
+                            .selected_text(self.model.map_or(
+                                tr!("Определить модель автоматически"),
+                                |index| MODELS[index].0,
+                            ))
                             .show_ui(ui, |ui| {
                                 ui.selectable_value(
                                     &mut self.model,
                                     None,
-                                    "Определить модель автоматически",
+                                    tr!("Определить модель автоматически"),
                                 );
                                 for (index, (name, [cid, mid])) in MODELS.iter().enumerate() {
                                     ui.selectable_value(
@@ -167,13 +170,16 @@ impl Editor {
                     });
                 } else if device.driver == Some(Driver::BitMouse) {
                     ui.label(
-                        RichText::new("BitMouse заменяет прежнее сопряжение при запуске поиска.")
-                            .size(13.0)
-                            .color(theme::TEXT_SECONDARY),
+                        RichText::new(tr!(
+                            "BitMouse заменяет прежнее сопряжение при запуске поиска."
+                        ))
+                        .size(13.0)
+                        .color(theme::TEXT_SECONDARY),
                     );
                 }
                 theme::divider(ui);
-                if !theme::action(ui, "Начать сопряжение", None, true, !busy).clicked() {
+                if !theme::action(ui, tr!("Начать сопряжение"), None, true, !busy).clicked()
+                {
                     return None;
                 }
                 let cancelled = Arc::new(AtomicBool::new(false));

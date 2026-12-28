@@ -1,14 +1,16 @@
 use crate::{devices::Result, keymap, theme};
 use eframe::egui::{self, RichText, Ui};
 
-const MODES: &[&str] = &[
-    "По нажатию, остановить сразу",
-    "По нажатию, продолжить после отпускания",
-    "По нажатию, остановить",
-    "По нажатию, завершить текущий повтор",
-    "Повторять до следующего нажатия",
-    "Повторять без ограничения",
-];
+static MODES: std::sync::LazyLock<[&'static str; 6]> = std::sync::LazyLock::new(|| {
+    [
+        tr!("По нажатию, остановить сразу"),
+        tr!("По нажатию, продолжить после отпускания"),
+        tr!("По нажатию, остановить"),
+        tr!("По нажатию, завершить текущий повтор"),
+        tr!("Повторять до следующего нажатия"),
+        tr!("Повторять без ограничения"),
+    ]
+});
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Slot {
@@ -42,10 +44,10 @@ impl Library {
         let slot = updated
             .slots
             .get_mut(usize::from(change.index))
-            .ok_or("Слот макроса отсутствует")?;
+            .ok_or(tr!("Слот макроса отсутствует"))?;
         *slot = change.updated.clone();
         if updated.payload().len() > self.capacity {
-            return Err("Макросы не помещаются в память клавиатуры".into());
+            return Err(tr!("Макросы не помещаются в память клавиатуры").into());
         }
         Ok(updated)
     }
@@ -59,7 +61,7 @@ fn instruction_len(bytes: &[u8]) -> Result<usize> {
         Some(1..=3) => Ok(3),
         Some(4..=7) => Ok(4),
         None => Ok(2),
-        Some(_) => Err("В памяти найден неизвестный формат макроса".into()),
+        Some(_) => Err(tr!("В памяти найден неизвестный формат макроса").into()),
     }
 }
 
@@ -92,7 +94,7 @@ fn format_script(bytes: &[u8]) -> Result<String> {
         let length = instruction_len(&bytes[i..])?;
         let instruction = bytes
             .get(i..i + length)
-            .ok_or("Клавиатура вернула неполный макрос")?;
+            .ok_or(tr!("Клавиатура вернула неполный макрос"))?;
         let line = match instruction {
             [1, 4, low, high] if *low > 0 && *high > 0 => {
                 format!("wait {}", u16::from_le_bytes([low - 1, high - 1]))
@@ -105,7 +107,11 @@ fn format_script(bytes: &[u8]) -> Result<String> {
                     u16::from_le_bytes([*low, *high])
                 )
             }
-            _ => return Err("Этот слот использует команды, которых пока нет в редакторе".into()),
+            _ => {
+                return Err(
+                    tr!("Этот слот использует команды, которых пока нет в редакторе").into(),
+                );
+            }
         };
         lines.push(line);
         i += length;
@@ -129,8 +135,9 @@ fn compile_script(script: &str) -> Result<Vec<u8>> {
             continue;
         }
         let invalid = || {
-            format!(
+            tr_format!(
                 "Строка {}: неизвестная клавиша или задержка",
+                "Line {}: unknown key or delay",
                 line_index + 1
             )
         };
@@ -220,16 +227,16 @@ impl Editor {
         ui.add_enabled_ui(!self.dirty(), |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new("Слот")
+                    RichText::new(tr!("Слот"))
                         .size(13.5)
                         .color(theme::TEXT_SECONDARY),
                 );
                 egui::ComboBox::from_id_salt("macro-slot")
-                    .selected_text(format!("Макрос M{}", self.index + 1))
+                    .selected_text(tr_format!("Макрос M{}", "Macro M{}", self.index + 1))
                     .show_ui(ui, |ui| {
                         for (index, slot) in library.slots.iter().enumerate() {
                             let status = if slot.bytes.is_empty() {
-                                " · пусто"
+                                tr!(" · пусто")
                             } else {
                                 ""
                             };
@@ -261,7 +268,7 @@ impl Editor {
         ui.add_space(4.0);
         ui.label(
             RichText::new(
-                "Одна команда на строку: A — нажатие, +A и -A — зажать и отпустить, wait 100 — пауза в мс.",
+                tr!("Одна команда на строку: A — нажатие, +A и -A — зажать и отпустить, wait 100 — пауза в мс."),
             )
             .size(12.5)
             .color(theme::TEXT_SECONDARY),
@@ -273,23 +280,23 @@ impl Editor {
                 .desired_width(f32::INFINITY)
                 .desired_rows(6),
         );
-        if let Some(script) =
-            self.lua
-                .show(ui, crate::lua_macro::Mode::Keyboard, |script| {
-                    compile_script(script).map(|_| ())
-                })
+        if let Some(script) = self
+            .lua
+            .show(ui, crate::lua_macro::Mode::Keyboard, |script| {
+                compile_script(script).map(|_| ())
+            })
         {
             self.script = script;
         }
         if slot.config[0] == 0 {
             ui.label(
-                RichText::new("Эта прошивка использует режим повтора по умолчанию.")
+                RichText::new(tr!("Эта прошивка использует режим повтора по умолчанию."))
                     .size(12.5)
                     .color(theme::TEXT_SECONDARY),
             );
         }
         ui.add_enabled_ui(slot.config[0] != 0, |ui| {
-            theme::setting_row(ui, "Режим повтора", None, |ui| {
+            theme::setting_row(ui, tr!("Режим повтора"), None, |ui| {
                 egui::ComboBox::from_id_salt("macro-mode")
                     .selected_text(MODES[usize::from(self.config[0] - 1)])
                     .show_ui(ui, |ui| {
@@ -298,7 +305,7 @@ impl Editor {
                         }
                     });
                 ui.label(
-                    RichText::new("Повторы")
+                    RichText::new(tr!("Повторы"))
                         .size(13.0)
                         .color(theme::TEXT_SECONDARY),
                 );
@@ -330,13 +337,13 @@ impl Editor {
                 .is_ok_and(|change| change.updated != *slot);
             let apply = theme::action(
                 ui,
-                "Записать макрос",
+                tr!("Записать макрос"),
                 Some(theme::Icon::Check),
                 true,
                 allowed,
             )
             .clicked();
-            if theme::action(ui, "Отменить", None, false, self.dirty()).clicked() {
+            if theme::action(ui, tr!("Отменить"), None, false, self.dirty()).clicked() {
                 self.clear();
                 ui.ctx().request_repaint();
             }
