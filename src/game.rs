@@ -24,17 +24,29 @@ use windows::{
     core::PWSTR,
 };
 
-pub const MOUSE_PROFILES: [&str; 4] = ["Профиль 1", "Профиль 2", "Профиль 3", "Профиль 4"];
-pub const AUDIO_PROFILES: [&str; 3] = ["Музыка", "Игра", "Пользовательский"];
+pub static MOUSE_PROFILES: std::sync::LazyLock<[&'static str; 4]> =
+    std::sync::LazyLock::new(|| {
+        [
+            tr!("Профиль 1"),
+            tr!("Профиль 2"),
+            tr!("Профиль 3"),
+            tr!("Профиль 4"),
+        ]
+    });
+pub static AUDIO_PROFILES: std::sync::LazyLock<[&'static str; 3]> =
+    std::sync::LazyLock::new(|| [tr!("Музыка"), tr!("Игра"), tr!("Пользовательский")]);
 #[cfg(windows)]
-pub const EXECUTABLE_HINT: &str = "Полный путь к EXE игры";
+pub fn executable_hint() -> &'static str {
+    tr!("Полный путь к EXE игры")
+}
 #[cfg(target_os = "linux")]
-pub const EXECUTABLE_HINT: &str = "Полный путь к исполняемому файлу игры";
+pub fn executable_hint() -> &'static str {
+    tr!("Полный путь к исполняемому файлу игры")
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Binding {
     pub executable: PathBuf,
-    #[serde(default = "atk_vendor")]
     pub vendor: u16,
     pub product: u16,
     pub profile: u8,
@@ -53,23 +65,19 @@ impl Binding {
     }
 }
 
-fn atk_vendor() -> u16 {
-    devices::ATK_VENDOR
-}
-
 pub fn profiles(device: &Device) -> Option<&'static [&'static str]> {
     match device.driver {
-        Some(Driver::Compx | Driver::BitMouse | Driver::Holtek) => Some(&MOUSE_PROFILES),
-        Some(Driver::Bolutek) => Some(&AUDIO_PROFILES),
+        Some(Driver::Compx | Driver::BitMouse | Driver::Holtek) => Some(&MOUSE_PROFILES[..]),
+        Some(Driver::Bolutek) => Some(&AUDIO_PROFILES[..]),
         _ => None,
     }
 }
 
 pub fn profile_names(id: UsbId) -> &'static [&'static str] {
     if catalog::candidates(id).any(|entry| entry.driver == Driver::Bolutek) {
-        &AUDIO_PROFILES
+        &AUDIO_PROFILES[..]
     } else {
-        &MOUSE_PROFILES
+        &MOUSE_PROFILES[..]
     }
 }
 
@@ -85,9 +93,9 @@ pub fn install(binding: &Binding, devices: &[Device]) -> Result<Activation> {
         .filter(|device| device.id() == binding.id() && profiles(device).is_some());
     let device = matched
         .next()
-        .ok_or("Устройство для этого профиля отключено")?;
+        .ok_or(tr!("Устройство для этого профиля отключено"))?;
     if matched.next().is_some() {
-        return Err("Подключено несколько одинаковых устройств для этого профиля".into());
+        return Err(tr!("Подключено несколько одинаковых устройств для этого профиля").into());
     }
     let changed = match device.driver {
         Some(Driver::Compx | Driver::BitMouse | Driver::Holtek) => {
@@ -100,7 +108,7 @@ pub fn install(binding: &Binding, devices: &[Device]) -> Result<Activation> {
         Some(Driver::Bolutek) => {
             let audio::Response::Status(status) = audio::run(device.product, audio::Command::Read)?
             else {
-                return Err("Гарнитура не вернула параметры".into());
+                return Err(tr!("Гарнитура не вернула параметры").into());
             };
             let changed = status.eq != binding.profile;
             if changed {
@@ -108,7 +116,7 @@ pub fn install(binding: &Binding, devices: &[Device]) -> Result<Activation> {
             }
             changed
         }
-        _ => return Err("Для этой модели нет переключаемых профилей".into()),
+        _ => return Err(tr!("Для этой модели нет переключаемых профилей").into()),
     };
     Ok(Activation {
         device: device.clone(),
@@ -118,11 +126,15 @@ pub fn install(binding: &Binding, devices: &[Device]) -> Result<Activation> {
 
 pub(crate) fn config_path() -> Result<PathBuf> {
     static CONFIG: LazyLock<Result<PathBuf>> = LazyLock::new(|| {
-        let executable = std::env::current_exe()
-            .map_err(|error| format!("Не удалось определить папку приложения ({error})"))?;
+        let executable = std::env::current_exe().map_err(|error| {
+            tr_format!(
+                "Не удалось определить папку приложения ({error})",
+                "Could not locate application folder ({error})"
+            )
+        })?;
         let directory = executable
             .parent()
-            .ok_or("Не удалось определить папку приложения")?;
+            .ok_or(tr!("Не удалось определить папку приложения"))?;
         config_path_in(directory, data_directory().as_deref())
     });
     CONFIG.clone()
@@ -153,26 +165,32 @@ fn config_path_in(directory: &Path, data_directory: Option<&Path>) -> Result<Pat
     match fs::metadata(&marker) {
         Ok(metadata) if metadata.is_file() => return Ok(directory.join("data").join("games.json")),
         Ok(_) => {
-            return Err(format!(
+            return Err(tr_format!(
                 "Маркер portable-режима должен быть файлом ({})",
+                "Portable mode marker must be a file ({})",
                 marker.display()
             ));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => {
-            return Err(format!(
+            return Err(tr_format!(
                 "Не удалось прочитать {} ({error})",
+                "Could not read {} ({error})",
                 marker.display()
             ));
         }
     }
     data_directory
         .map(|path| path.join("games.json"))
-        .ok_or_else(|| "Не удалось определить папку локальных данных".into())
+        .ok_or_else(|| tr!("Не удалось определить папку локальных данных").into())
 }
 
 pub fn load() -> Result<Vec<Binding>> {
-    match fs::read(config_path()?) {
+    load_from(&config_path()?)
+}
+
+fn load_from(path: &Path) -> Result<Vec<Binding>> {
+    match fs::read(path) {
         Ok(bytes) => {
             let bindings: Vec<Binding> =
                 serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
@@ -194,16 +212,18 @@ fn save_to(path: &Path, bindings: &[Binding]) -> Result<()> {
     for binding in bindings {
         check_binding(binding)?;
     }
-    let to_string =
-        |error: std::io::Error| format!("Не удалось сохранить {} ({error})", path.display());
+    let to_string = |error: std::io::Error| {
+        tr_format!(
+            "Не удалось сохранить {} ({error})",
+            "Could not save {} ({error})",
+            path.display()
+        )
+    };
     fs::create_dir_all(path.parent().unwrap()).map_err(to_string)?;
-    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    // Never replace a profile file that this version cannot read.
+    load_from(path)?;
     let bytes = serde_json::to_vec_pretty(bindings).map_err(|error| error.to_string())?;
-    let result = fs::write(&temp, bytes).and_then(|()| fs::rename(&temp, path));
-    if result.is_err() {
-        let _ = fs::remove_file(temp);
-    }
-    result.map_err(to_string)
+    crate::profiles::write_atomic(path, &bytes).map_err(to_string)
 }
 
 fn check_binding(binding: &Binding) -> Result<()> {
@@ -215,10 +235,10 @@ fn check_binding(binding: &Binding) -> Result<()> {
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
     if !valid_path {
-        return Err(EXECUTABLE_HINT.into());
+        return Err(executable_hint().into());
     }
     if usize::from(binding.profile) >= profile_names(binding.id()).len() {
-        return Err("Выберите профиль из списка".into());
+        return Err(tr!("Выберите профиль из списка").into());
     }
     Ok(())
 }
@@ -266,63 +286,6 @@ pub fn same_path(left: &Path, right: &Path) -> bool {
     left == right
 }
 
-#[cfg(target_os = "linux")]
-pub fn automatic_profiles_available() -> bool {
-    std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty())
-        && match std::env::var("XDG_SESSION_TYPE").as_deref() {
-            Ok("x11") => true,
-            Ok("wayland") => false,
-            _ => std::env::var_os("WAYLAND_DISPLAY").is_none_or(|value| value.is_empty()),
-        }
-}
-
-#[cfg(target_os = "linux")]
-pub fn foreground() -> Option<PathBuf> {
-    use x11rb::{
-        connection::Connection,
-        protocol::xproto::{AtomEnum, ConnectionExt},
-    };
-
-    if !automatic_profiles_available() {
-        return None;
-    }
-    let (connection, screen) = x11rb::connect(None).ok()?;
-    let root = connection.setup().roots.get(screen)?.root;
-    let active = connection.intern_atom(true, b"_NET_ACTIVE_WINDOW").ok()?;
-    let pid = connection.intern_atom(true, b"_NET_WM_PID").ok()?;
-    let window = connection
-        .get_property(
-            false,
-            root,
-            active.reply().ok()?.atom,
-            AtomEnum::WINDOW,
-            0,
-            1,
-        )
-        .ok()?
-        .reply()
-        .ok()?
-        .value32()?
-        .next()
-        .filter(|&window| window != 0)?;
-    let pid = connection
-        .get_property(
-            false,
-            window,
-            pid.reply().ok()?.atom,
-            AtomEnum::CARDINAL,
-            0,
-            1,
-        )
-        .ok()?
-        .reply()
-        .ok()?
-        .value32()?
-        .next()
-        .filter(|&pid| pid != 0)?;
-    fs::read_link(format!("/proc/{pid}/exe")).ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,21 +313,6 @@ mod tests {
         };
         assert!(check_binding(&binding).is_ok());
         assert!(!binding.applies_to(Path::new("/games/game"), binding.id()));
-    }
-
-    #[test]
-    fn pre_catalog_game_bindings_still_target_atk() {
-        let binding: Binding = serde_json::from_str(
-            r#"{"executable":"C:/Games/Game.exe","product":4123,"profile":1}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            binding.id(),
-            UsbId {
-                vendor: devices::ATK_VENDOR,
-                product: 4123
-            }
-        );
     }
 
     #[test]
@@ -399,6 +347,10 @@ mod tests {
         assert_eq!(fs::read(&config).unwrap(), b"[]");
         assert!(!local_app_data.exists());
 
+        let incomplete = br#"[{"executable":"/games/Game","product":4123,"profile":1}]"#;
+        fs::write(&config, incomplete).unwrap();
+        assert!(save_to(&config, &[]).is_err());
+        assert_eq!(fs::read(&config).unwrap(), incomplete);
         fs::remove_file(config).unwrap();
         fs::remove_file(marker).unwrap();
         fs::remove_dir(directory.join("data")).unwrap();

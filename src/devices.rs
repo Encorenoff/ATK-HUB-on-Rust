@@ -20,17 +20,27 @@ pub const ATK_VENDOR: u16 = 0x373b;
 const RESPONSE_TIMEOUT: Duration = Duration::from_millis(650);
 const KEYBOARD_READ_RETRIES: usize = 3;
 
-pub const KEYBOARD_RATES: &[(u8, &str)] =
-    &[(8, "125 Гц"), (4, "250 Гц"), (2, "500 Гц"), (1, "1 000 Гц")];
-pub const MOUSE_RATES: &[(u8, &str)] = &[
-    (8, "125 Гц"),
-    (4, "250 Гц"),
-    (2, "500 Гц"),
-    (1, "1 000 Гц"),
-    (16, "2 000 Гц"),
-    (32, "4 000 Гц"),
-    (64, "8 000 Гц"),
-];
+pub static KEYBOARD_RATES: std::sync::LazyLock<[(u8, &'static str); 4]> =
+    std::sync::LazyLock::new(|| {
+        [
+            (8, tr!("125 Гц")),
+            (4, tr!("250 Гц")),
+            (2, tr!("500 Гц")),
+            (1, tr!("1 000 Гц")),
+        ]
+    });
+pub static MOUSE_RATES: std::sync::LazyLock<[(u8, &'static str); 7]> =
+    std::sync::LazyLock::new(|| {
+        [
+            (8, tr!("125 Гц")),
+            (4, tr!("250 Гц")),
+            (2, tr!("500 Гц")),
+            (1, tr!("1 000 Гц")),
+            (16, tr!("2 000 Гц")),
+            (32, tr!("4 000 Гц")),
+            (64, tr!("8 000 Гц")),
+        ]
+    });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -46,13 +56,13 @@ pub enum Kind {
 impl Kind {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Keyboard => "Клавиатура",
-            Self::Mouse => "Мышь",
-            Self::Receiver => "Приёмник мыши",
-            Self::Headset => "Гарнитура",
-            Self::Monitor => "Монитор",
-            Self::Adapter => "Адаптер",
-            Self::Other => "Устройство ATK",
+            Self::Keyboard => tr!("Клавиатура"),
+            Self::Mouse => tr!("Мышь"),
+            Self::Receiver => tr!("Приёмник мыши"),
+            Self::Headset => tr!("Гарнитура"),
+            Self::Monitor => tr!("Монитор"),
+            Self::Adapter => tr!("Адаптер"),
+            Self::Other => tr!("Устройство ATK"),
         }
     }
 }
@@ -325,28 +335,6 @@ pub fn scan() -> Result<Vec<Device>> {
     Ok(found)
 }
 
-#[cfg(test)]
-mod receiver_brand_tests {
-    use super::*;
-
-    fn brand(vendor: u16, product: u16, name: Option<&str>, maker: Option<&str>) -> Option<Brand> {
-        let id = UsbId { vendor, product };
-        receiver_brand(id, catalog::candidates(id).next(), name, maker)
-    }
-
-    #[test]
-    fn receiver_brand_uses_model_evidence_instead_of_the_shared_vendor() {
-        assert_eq!(brand(0x373b, 0x101b, None, None), Some(Brand::Atk));
-        assert_eq!(brand(0x3554, 0xfb12, None, None), Some(Brand::Vxe));
-        assert_eq!(brand(0x373b, 0x104d, None, Some("ATK")), Some(Brand::Vxe));
-        assert_eq!(brand(0x373b, 0x134b, None, Some("ATK Gear")), None);
-        assert_eq!(
-            brand(0x373b, 0x134b, Some("VXE Wireless Receiver"), None),
-            Some(Brand::Vxe)
-        );
-    }
-}
-
 #[cfg(windows)]
 fn interface_key(path: &std::ffi::CStr) -> String {
     let literal = path.to_string_lossy().to_ascii_lowercase();
@@ -380,7 +368,7 @@ pub fn mouse_macro(
     command: mouse_macros::Command,
 ) -> Result<(u8, mouse_macros::Macro)> {
     if !device.is_compx() {
-        return Err("Редактор макросов предназначен для мышей COMPX".into());
+        return Err(tr!("Редактор макросов предназначен для мышей COMPX").into());
     }
     let session = Session::open(device)?;
     match command {
@@ -391,7 +379,7 @@ pub fn mouse_macro(
         mouse_macros::Command::Write(slot, expected, updated) => {
             let before = session.read_mouse_macro_bytes(slot)?;
             if mouse_macros::decode(&before[31..])? != expected {
-                return Err("Слот изменился. Считайте его заново.".into());
+                return Err(tr!("Слот изменился. Считайте его заново.").into());
             }
             let after = mouse_macros::write_bytes(&before, &updated);
             let write = session
@@ -399,7 +387,7 @@ pub fn mouse_macro(
                 .and_then(|()| session.read_mouse_macro_bytes(slot))
                 .and_then(|data| {
                     if mouse_macros::decode(&data[31..])? != updated {
-                        return Err("Мышь вернула другие данные после записи".into());
+                        return Err(tr!("Мышь вернула другие данные после записи").into());
                     }
                     Ok(())
                 });
@@ -411,7 +399,10 @@ pub fn mouse_macro(
                 return Err(if restore {
                     error
                 } else {
-                    format!("{error}. Не удалось подтвердить восстановление слота")
+                    tr_format!(
+                        "{error}. Не удалось подтвердить восстановление слота",
+                        "{error}. Could not confirm slot restoration"
+                    )
                 });
             }
             Ok((slot, updated))
@@ -421,11 +412,11 @@ pub fn mouse_macro(
 
 pub fn mouse_profile(device: &Device, profile: Option<u8>) -> Result<u8> {
     if !device.has_mouse_settings() {
-        return Err("Устройство не поддерживает переключение профилей мыши".into());
+        return Err(tr!("Устройство не поддерживает переключение профилей мыши").into());
     }
     let session = Session::open(device)?;
     if profile.is_some_and(|index| index > 3) {
-        return Err("Выберите профиль от 1 до 4".into());
+        return Err(tr!("Выберите профиль от 1 до 4").into());
     }
     let current = if device.driver == Some(Driver::Holtek) {
         crate::holtek::profile(session.hid(), profile)?
@@ -438,7 +429,7 @@ pub fn mouse_profile(device: &Device, profile: Option<u8>) -> Result<u8> {
         crate::bitmouse::profile(&session.0, device.kind == Kind::Receiver, profile)?
     };
     if profile.is_some_and(|value| value != current) {
-        return Err("Приёмник не подтвердил выбранный профиль".into());
+        return Err(tr!("Приёмник не подтвердил выбранный профиль").into());
     }
     Ok(current)
 }
@@ -633,7 +624,7 @@ pub fn read(device: &Device) -> Result<Snapshot> {
         Some(Driver::EvisionV2) => crate::evision_v2::read(&session.0, device.wireless),
         Some(Driver::Holtek) => crate::holtek::read(&session.0, device),
         Some(Driver::NearLink) => Ok(crate::nearlink::read(&session.0, device)),
-        _ => Err("Для этой модели откройте отдельный раздел настроек".into()),
+        _ => Err(tr!("Для этой модели откройте отдельный раздел настроек").into()),
     }
 }
 
@@ -646,7 +637,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
             session.write_light(*zone, *light)?;
             if session.read_light(*zone)? != *light {
                 return Err(
-                    "Устройство вернуло другие параметры подсветки. Обновите данные.".into(),
+                    tr!("Устройство вернуло другие параметры подсветки. Обновите данные.").into(),
                 );
             }
         }
@@ -671,7 +662,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
             session.write_light(*zone, *light)?;
             if session.read_light(*zone)? != *light {
                 return Err(
-                    "Устройство вернуло другие параметры подсветки. Обновите данные.".into(),
+                    tr!("Устройство вернуло другие параметры подсветки. Обновите данные.").into(),
                 );
             }
         }
@@ -682,7 +673,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
                     .iter()
                     .any(|(rate, _)| *rate == settings.rate)
             {
-                return Err("Клавиатура не поддерживает выбранную частоту опроса".into());
+                return Err(tr!("Клавиатура не поддерживает выбранную частоту опроса").into());
             }
             packet[0] = 3;
             packet[4] = u8::from(settings.swap_wasd);
@@ -692,7 +683,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
             if !settings.sleep_seconds.is_multiple_of(10)
                 || settings.sleep_seconds > u32::from(u16::MAX) * 10
             {
-                return Err("Время сна должно быть кратно 10 секундам".into());
+                return Err(tr!("Время сна должно быть кратно 10 секундам").into());
             }
             packet[9..11].copy_from_slice(&((settings.sleep_seconds / 10) as u16).to_be_bytes());
             packet[11] = u8::from(settings.low_latency);
@@ -702,7 +693,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
                 .iter()
                 .any(|&index| applied[index] != packet[index])
             {
-                return Err("Клавиатура вернула другие параметры. Обновите данные.".into());
+                return Err(tr!("Клавиатура вернула другие параметры. Обновите данные.").into());
             }
         }
         (Kind::Keyboard, Change::Keyboard(settings))
@@ -736,7 +727,7 @@ pub fn apply(device: &Device, change: &mut Change) -> Result<()> {
         (_, Change::MouseButton(change)) if device.is_compx() => {
             session.write_mouse_button(*change)?
         }
-        _ => return Err("Эта настройка недоступна для устройства".into()),
+        _ => return Err(tr!("Эта настройка недоступна для устройства").into()),
     }
     Ok(())
 }
@@ -753,9 +744,13 @@ impl Session {
     }
     pub(crate) fn open(device: &Device) -> Result<Self> {
         let api = HidApi::new().map_err(|err| err.to_string())?;
-        api.open_path(&device.path)
-            .map(Self)
-            .map_err(|err| format!("Не удалось открыть {} ({err})", device.name))
+        api.open_path(&device.path).map(Self).map_err(|err| {
+            tr_format!(
+                "Не удалось открыть {} ({err})",
+                "Could not open {} ({err})",
+                device.name
+            )
+        })
     }
 
     fn exchange<const N: usize>(
@@ -765,22 +760,22 @@ impl Session {
     ) -> Result<[u8; N]> {
         self.0
             .write(packet)
-            .map_err(|err| format!("Ошибка записи HID ({err})"))?;
+            .map_err(|err| tr_format!("Ошибка записи HID ({err})", "HID write failed ({err})"))?;
         let end = Instant::now() + RESPONSE_TIMEOUT;
         let mut buffer = [0; 128];
         while let Some(remaining) = end.checked_duration_since(Instant::now()) {
             let timeout = remaining.as_millis().max(1) as i32;
-            let count = self
-                .0
-                .read_timeout(&mut buffer, timeout)
-                .map_err(|err| format!("Ошибка чтения HID ({err})"))?;
+            let count = self.0.read_timeout(&mut buffer, timeout).map_err(|err| {
+                tr_format!("Ошибка чтения HID ({err})", "HID read failed ({err})")
+            })?;
             if let Some(reply) = response(&buffer[..count]) {
                 return reply;
             }
         }
         let command = packet[1];
-        Err(format!(
-            "Нет ответа от устройства (команда 0x{command:02X})"
+        Err(tr_format!(
+            "Нет ответа от устройства (команда 0x{command:02X})",
+            "No response from device (command 0x{command:02X})"
         ))
     }
 
@@ -822,7 +817,7 @@ impl Session {
     fn write_bityuan_light(&self, light: Light) -> Result<()> {
         let current = self.bityuan_light()?;
         if light.mode != current.mode || light.speed > 10 || light.brightness > 10 {
-            return Err("Недопустимые параметры подсветки Bityuan".into());
+            return Err(tr!("Недопустимые параметры подсветки Bityuan").into());
         }
         let [r, g, b] = light.color;
         self.keyboard_matching(
@@ -842,7 +837,7 @@ impl Session {
         )?;
         if self.bityuan_light()? != light {
             return Err(
-                "Клавиатура вернула другие параметры подсветки. Считайте её заново.".into(),
+                tr!("Клавиатура вернула другие параметры подсветки. Считайте её заново.").into(),
             );
         }
         Ok(())
@@ -874,7 +869,7 @@ impl Session {
         } = change;
         if !crate::keymap::valid_position(layer, row, column, device.driver == Some(Driver::Hfd98))
         {
-            return Err("Эта позиция отсутствует в раскладке".into());
+            return Err(tr!("Эта позиция отсутствует в раскладке").into());
         }
         let address = [4, layer, row, column];
         let current = self.keyboard_read(&address, 4)?;
@@ -884,7 +879,7 @@ impl Session {
             self.finish_hfd_write(device)?;
             let updated = self.keyboard_read(&address, 4)?;
             if updated[4..6] != [hi, lo] {
-                return Err("Клавиатура вернула другое назначение клавиши".into());
+                return Err(tr!("Клавиатура вернула другое назначение клавиши").into());
             }
         }
         Ok(())
@@ -895,7 +890,7 @@ impl Session {
         let size = self.keyboard_read(&[13], 1)?;
         let capacity = usize::from(u16::from_be_bytes([size[1], size[2]]));
         if !(1..=32).contains(&count) || !(count..=8192).contains(&capacity) {
-            return Err("Устройство сообщило неподдерживаемый размер памяти макросов".into());
+            return Err(tr!("Устройство сообщило неподдерживаемый размер памяти макросов").into());
         }
         let mut buffer = Vec::new();
         let mut slots = None;
@@ -909,7 +904,7 @@ impl Session {
                 break;
             }
         }
-        let raw = slots.ok_or("Неполные данные макросов в памяти клавиатуры")?;
+        let raw = slots.ok_or(tr!("Неполные данные макросов в памяти клавиатуры"))?;
         let mut slots = Vec::with_capacity(count);
         for (index, bytes) in raw.into_iter().enumerate() {
             let reply = self.keyboard_read(&[2, 150, 77, index as u8], 4)?;
@@ -932,9 +927,9 @@ impl Session {
         let previous = original
             .slots
             .get(index)
-            .ok_or("Такого макроса нет на клавиатуре")?;
+            .ok_or(tr!("Такого макроса нет на клавиатуре"))?;
         if previous != &change.original {
-            return Err("Слот макроса изменился. Считайте данные заново.".into());
+            return Err(tr!("Слот макроса изменился. Считайте данные заново.").into());
         }
         let updated = original.changed(change)?;
         let mut before = original.payload();
@@ -968,7 +963,7 @@ impl Session {
             self.finish_hfd_write(device)?;
             let readback = self.read_macros()?;
             if readback.payload() != updated.payload() {
-                return Err("Клавиатура вернула другой макрос после записи".into());
+                return Err(tr!("Клавиатура вернула другой макрос после записи").into());
             }
             Ok(readback.slots[index].config)
         })();
@@ -979,7 +974,7 @@ impl Session {
                     set_config(previous.config)?;
                     self.finish_hfd_write(device)?;
                     if self.read_macros()?.slots != original.slots {
-                        return Err("Не удалось подтвердить восстановление макросов".into());
+                        return Err(tr!("Не удалось подтвердить восстановление макросов").into());
                     }
                     Ok(())
                 });
@@ -1006,8 +1001,9 @@ impl Session {
                 return None;
             }
             if body[1] != 0 {
-                return Some(Err(format!(
+                return Some(Err(tr_format!(
                     "Приёмник отклонил команду 0x{command:02X}, код {}",
+                    "Receiver rejected command 0x{command:02X}, code {}",
                     body[1]
                 )));
             }
@@ -1080,7 +1076,7 @@ impl Session {
             let report = self.mouse(8, address, 8, &[])?;
             for (button, raw) in pair.iter_mut().zip(report[5..13].as_chunks::<4>().0) {
                 if mouse_dpi::checksum(&raw[..3]) != raw[3] {
-                    return Err("Не совпала контрольная сумма настроек кнопок".into());
+                    return Err(tr!("Не совпала контрольная сумма настроек кнопок").into());
                 }
                 button.copy_from_slice(&raw[..3]);
             }
@@ -1090,7 +1086,7 @@ impl Session {
 
     fn read_mouse_macro_bytes(&self, slot: u8) -> Result<Vec<u8>> {
         if slot >= mouse_macros::SLOTS {
-            return Err("Несуществующий слот макроса".into());
+            return Err(tr!("Несуществующий слот макроса").into());
         }
         let address = mouse_macros::address(slot);
         let mut result = Vec::with_capacity(mouse_macros::SLOT_SIZE);
@@ -1120,13 +1116,13 @@ impl Session {
         let index = usize::from(change.index);
         let all = self.read_mouse_buttons()?;
         if all.get(index) != Some(&change.previous) {
-            return Err("Назначение кнопки изменилось. Считайте данные заново.".into());
+            return Err(tr!("Назначение кнопки изменилось. Считайте данные заново.").into());
         }
         if change.previous == [1, 1, 0]
             && change.updated != [1, 1, 0]
             && all.iter().filter(|&&key| key == [1, 1, 0]).count() == 1
         {
-            return Err("Сначала назначьте левый щелчок другой кнопке этой мыши".into());
+            return Err(tr!("Сначала назначьте левый щелчок другой кнопке этой мыши").into());
         }
         let [kind, first, second] = change.updated;
         let address = 96 + u16::from(change.index) * 4;
@@ -1137,26 +1133,32 @@ impl Session {
             &[kind, first, second, mouse_dpi::checksum(&change.updated)],
         )?;
         if self.read_mouse_buttons()?[index] != change.updated {
-            return Err("Мышь вернула другое назначение кнопки".into());
+            return Err(tr!("Мышь вернула другое назначение кнопки").into());
         }
         Ok(())
     }
 
     fn mouse_model(&self) -> Result<Model> {
         let id = self.mouse(16, 0, 0, &[])?;
-        Model::lookup(id[5], id[6])
-            .ok_or_else(|| format!("Формат DPI для модели {},{} пока неизвестен", id[5], id[6]))
+        Model::lookup(id[5], id[6]).ok_or_else(|| {
+            tr_format!(
+                "Формат DPI для модели {},{} пока неизвестен",
+                "Unknown DPI format for model {},{}",
+                id[5],
+                id[6]
+            )
+        })
     }
 
     fn write_mouse_tuning(&self, change: TuningChange) -> Result<()> {
         let report = self.mouse(8, 169, 10, &[])?;
         let before = &report[5..15];
         if decode_mouse_tuning(before)? != change.previous {
-            return Err("Параметры мыши изменились. Считайте их заново.".into());
+            return Err(tr!("Параметры мыши изменились. Считайте их заново.").into());
         }
         let updated = change.updated;
         if !updated.lights_off_seconds.is_multiple_of(10) || updated.lights_off_seconds > 2550 {
-            return Err("Время отключения подсветки должно быть кратно 10 секундам".into());
+            return Err(tr!("Время отключения подсветки должно быть кратно 10 секундам").into());
         }
         let values = [
             updated.debounce_ms,
@@ -1181,7 +1183,7 @@ impl Session {
         }
         self.mouse(7, 169, 10, &payload)?;
         if self.mouse(8, 169, 10, &[])?[5..15] != payload {
-            return Err("Мышь вернула другие параметры. Считайте их заново.".into());
+            return Err(tr!("Мышь вернула другие параметры. Считайте их заново.").into());
         }
         Ok(())
     }
@@ -1220,7 +1222,7 @@ impl Session {
         let model = self.mouse_model()?;
         let setup = self.mouse(8, 0, 10, &[])?;
         if model != change.model || change.index >= 8 || change.index >= setup[7] {
-            return Err("Мышь или ступени DPI изменились. Считайте данные заново.".into());
+            return Err(tr!("Мышь или ступени DPI изменились. Считайте данные заново.").into());
         }
         let (address, length, offset) = model.sensor.address(change.index);
         let dpi_length = if length == 6 { 6 } else { 4 };
@@ -1237,7 +1239,7 @@ impl Session {
             change.index,
         )? != change.saved
         {
-            return Err("Ступень DPI изменилась. Считайте данные заново.".into());
+            return Err(tr!("Ступень DPI изменилась. Считайте данные заново.").into());
         }
         let changed_dpi = (change.saved.x, change.saved.y) != (change.updated.x, change.updated.y);
         let changed_color = change.saved.color != change.updated.color;
@@ -1253,13 +1255,13 @@ impl Session {
             if changed_dpi {
                 self.mouse(7, address, length, &dpi)?;
                 if self.mouse(8, address, length, &[])?[5..5 + dpi.len()] != dpi {
-                    return Err("Мышь вернула другое значение DPI".into());
+                    return Err(tr!("Мышь вернула другое значение DPI").into());
                 }
             }
             if changed_color {
                 self.mouse(7, color_address, 8, &color)?;
                 if self.mouse(8, color_address, 8, &[])?[5..13] != color {
-                    return Err("Мышь вернула другой цвет ступени DPI".into());
+                    return Err(tr!("Мышь вернула другой цвет ступени DPI").into());
                 }
             }
             Ok(())
@@ -1276,8 +1278,9 @@ impl Session {
             return if dpi_restored && color_restored {
                 Err(error)
             } else {
-                Err(format!(
-                    "{error}. Не удалось восстановить исходные настройки DPI"
+                Err(tr_format!(
+                    "{error}. Не удалось восстановить исходные настройки DPI",
+                    "{error}. Could not restore original DPI settings"
                 ))
             };
         }
@@ -1291,7 +1294,7 @@ impl Session {
                 .iter()
                 .any(|(rate, _)| *rate == settings.rate);
         if !rate_supported || settings.stages != current[7] || settings.stage >= settings.stages {
-            return Err("Параметры мыши изменились. Обновите данные.".into());
+            return Err(tr!("Параметры мыши изменились. Обновите данные.").into());
         }
         if (current[5], current[9]) == (settings.rate, settings.stage) {
             return Ok(());
@@ -1304,7 +1307,7 @@ impl Session {
         self.mouse(7, 0, 10, &payload)?;
         let verified = self.mouse(8, 0, 10, &[])?;
         if (verified[5], verified[9]) != (settings.rate, settings.stage) {
-            return Err("Мышь вернула другие параметры. Обновите данные.".into());
+            return Err(tr!("Мышь вернула другие параметры. Обновите данные.").into());
         }
         Ok(())
     }
@@ -1388,7 +1391,7 @@ fn decode_mouse_tuning(payload: &[u8]) -> Result<MouseTuning> {
         .iter()
         .any(|pair| mouse_dpi::checksum(&pair[..1]) != pair[1])
     {
-        return Err("Не совпала контрольная сумма параметров сенсора".into());
+        return Err(tr!("Не совпала контрольная сумма параметров сенсора").into());
     }
     Ok(MouseTuning {
         debounce_ms: payload[0],
@@ -1400,14 +1403,18 @@ fn decode_mouse_tuning(payload: &[u8]) -> Result<MouseTuning> {
 }
 
 fn decode_dpi_stage(model: Model, dpi: &[u8], color: &[u8], index: u8) -> Result<Stage> {
-    let (x, y) = model
-        .sensor
-        .decode(dpi)
-        .ok_or_else(|| format!("Не удалось разобрать данные ступени DPI {}", index + 1))?;
+    let (x, y) = model.sensor.decode(dpi).ok_or_else(|| {
+        tr_format!(
+            "Не удалось разобрать данные ступени DPI {}",
+            "Could not parse DPI stage {}",
+            index + 1
+        )
+    })?;
     let rgb: [u8; 3] = color[..3].try_into().unwrap();
     if mouse_dpi::checksum(&rgb) != color[3] {
-        return Err(format!(
+        return Err(tr_format!(
             "Контрольная сумма цвета ступени DPI {} не совпадает",
+            "Checksum mismatch for DPI stage {} color",
             index + 1
         ));
     }
@@ -1423,4 +1430,26 @@ fn mouse_packet(command: u8, address: u16, length: u8, data: &[u8]) -> [u8; 17] 
     packet[6..6 + data.len()].copy_from_slice(data);
     packet[16] = 85u8.wrapping_sub(packet[..16].iter().copied().fold(0, u8::wrapping_add));
     packet
+}
+
+#[cfg(test)]
+mod receiver_brand_tests {
+    use super::*;
+
+    fn brand(vendor: u16, product: u16, name: Option<&str>, maker: Option<&str>) -> Option<Brand> {
+        let id = UsbId { vendor, product };
+        receiver_brand(id, catalog::candidates(id).next(), name, maker)
+    }
+
+    #[test]
+    fn receiver_brand_uses_model_evidence_instead_of_the_shared_vendor() {
+        assert_eq!(brand(0x373b, 0x101b, None, None), Some(Brand::Atk));
+        assert_eq!(brand(0x3554, 0xfb12, None, None), Some(Brand::Vxe));
+        assert_eq!(brand(0x373b, 0x104d, None, Some("ATK")), Some(Brand::Vxe));
+        assert_eq!(brand(0x373b, 0x134b, None, Some("ATK Gear")), None);
+        assert_eq!(
+            brand(0x373b, 0x134b, Some("VXE Wireless Receiver"), None),
+            Some(Brand::Vxe)
+        );
+    }
 }

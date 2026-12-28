@@ -57,7 +57,7 @@ pub fn largest_output(device: &HidDevice) -> Result<(u8, usize)> {
         .and_then(|reports| reports.into_iter().max_by_key(|&(_, bits)| bits))
         .map(|(id, bits)| (id, bits.div_ceil(8)))
         .filter(|&(_, len)| (32..=128).contains(&len))
-        .ok_or_else(|| "Устройство не предоставило управляющий HID-отчёт нужной длины".into())
+        .ok_or_else(|| tr!("Устройство не предоставило управляющий HID-отчёт нужной длины").into())
 }
 
 pub fn open(product: u16, report: u8) -> Result<HidDevice> {
@@ -81,16 +81,22 @@ pub fn open(product: u16, report: u8) -> Result<HidDevice> {
         };
         if supports_output(&device, report) {
             if found.is_some() {
-                return Err("Найдено несколько одинаковых HID-интерфейсов. Оставьте подключённым одно устройство этой модели.".into());
+                return Err(tr!("Найдено несколько одинаковых HID-интерфейсов. Оставьте подключённым одно устройство этой модели.").into());
             }
             found = Some(device);
         }
     }
     found.ok_or_else(|| {
         if let Some(error) = open_error {
-            format!("HID-отчёт {report} не найден. Не удалось открыть интерфейс {error}")
+            tr_format!(
+                "HID-отчёт {report} не найден. Не удалось открыть интерфейс {error}",
+                "HID report {report} missing. Could not open interface {error}"
+            )
         } else {
-            format!("Устройство не предоставило HID-отчёт {report}. Проверьте подключение.")
+            tr_format!(
+                "Устройство не предоставило HID-отчёт {report}. Проверьте подключение.",
+                "Device did not provide HID report {report}. Check the connection."
+            )
         }
     })
 }
@@ -98,7 +104,7 @@ pub fn open(product: u16, report: u8) -> Result<HidDevice> {
 pub fn send(device: &HidDevice, packet: &[u8]) -> Result<()> {
     let size = device.write(packet).map_err(|error| error.to_string())?;
     if size < packet.len() {
-        return Err("HID-устройство приняло неполный пакет".into());
+        return Err(tr!("HID-устройство приняло неполный пакет").into());
     }
     Ok(())
 }
@@ -126,8 +132,9 @@ pub fn exchange<const N: usize>(
             return Ok(*reply);
         }
     }
-    Err(format!(
+    Err(tr_format!(
         "Устройство не ответило на команду 0x{:02X}",
+        "Device did not respond to command 0x{:02X}",
         packet[1]
     ))
 }

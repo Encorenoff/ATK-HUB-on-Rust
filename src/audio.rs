@@ -90,8 +90,12 @@ pub fn mixer(change: Option<(Endpoint, Level, Level)>) -> Mixer {
                 })
             };
             Ok([Endpoint::Output, Endpoint::Input].map(|kind| {
-                endpoint(kind)
-                    .map_err(|error| format!("Аудиоустройство Windows недоступно ({error})"))
+                endpoint(kind).map_err(|error| {
+                    tr_format!(
+                        "Аудиоустройство Windows недоступно ({error})",
+                        "Windows audio device unavailable ({error})"
+                    )
+                })
             }))
         }
     }
@@ -145,7 +149,7 @@ pub enum Response {
 
 pub fn run(product: u16, command: Command) -> Result<Response> {
     if model(product).is_none() {
-        return Err("Модель гарнитуры не поддерживается".into());
+        return Err(tr!("Модель гарнитуры не поддерживается").into());
     }
     let device = hid_reports::open(product, 85)?;
     match command {
@@ -162,7 +166,9 @@ pub fn run(product: u16, command: Command) -> Result<Response> {
                 || !(5..=50).contains(&band.q)
                 || band.filter > 5
             {
-                return Err("Параметры полосы эквалайзера выходят за допустимый диапазон".into());
+                return Err(
+                    tr!("Параметры полосы эквалайзера выходят за допустимый диапазон").into(),
+                );
             }
             let mut fields = [0; 11];
             fields[..2].copy_from_slice(&[1, index]);
@@ -173,9 +179,10 @@ pub fn run(product: u16, command: Command) -> Result<Response> {
             write(&device, 104, &fields)?;
             let current = read_band(&device, index)?;
             if current != band {
-                return Err(
-                    "Гарнитура вернула другие параметры полосы. Считайте эквалайзер заново.".into(),
-                );
+                return Err(tr!(
+                    "Гарнитура вернула другие параметры полосы. Считайте эквалайзер заново."
+                )
+                .into());
             }
             return Ok(Response::Band(index, current));
         }
@@ -189,7 +196,7 @@ pub fn run(product: u16, command: Command) -> Result<Response> {
         }
         Command::Prompt(value) if value <= 15 => write(&device, 36, &[1, value])?,
         Command::Read => {}
-        _ => return Err("Недопустимое значение настройки гарнитуры".into()),
+        _ => return Err(tr!("Недопустимое значение настройки гарнитуры").into()),
     }
     let status = read(&device, 101, &[1])?;
     let online = matches!(status[3], 2..=4);
@@ -216,7 +223,9 @@ pub fn run(product: u16, command: Command) -> Result<Response> {
         _ => true,
     };
     if !verified {
-        return Err("Гарнитура не подтвердила новое значение. Считайте параметры заново.".into());
+        return Err(
+            tr!("Гарнитура не подтвердила новое значение. Считайте параметры заново.").into(),
+        );
     }
     Ok(Response::Status(snapshot))
 }
