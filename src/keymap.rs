@@ -100,6 +100,7 @@ pub struct Editor {
     macros: macros::Editor,
     tested: Vec<u16>,
     pressed: Vec<u16>,
+    unsupported_test_key: bool,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -153,9 +154,9 @@ impl Editor {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
                         for (mode, label) in [
-                            (Mode::Bindings, "Назначения"),
-                            (Mode::Macros, "Макросы"),
-                            (Mode::Tester, "Тест клавиш"),
+                            (Mode::Bindings, tr!("Назначения")),
+                            (Mode::Macros, tr!("Макросы")),
+                            (Mode::Tester, tr!("Тест клавиш")),
                         ] {
                             if theme::segmented_button(ui, self.mode == mode, label).clicked() {
                                 self.mode = mode;
@@ -199,7 +200,7 @@ impl Editor {
         let pending = self.binding_dirty(keymap);
         ui.add_enabled_ui(!pending, |ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("Слой").size(13.5).color(TEXT_SECONDARY));
+                ui.label(RichText::new(tr!("Слой")).size(13.5).color(TEXT_SECONDARY));
                 egui::ComboBox::from_id_salt("layout-layer")
                     .selected_text(LAYER_NAMES[usize::from(layer)])
                     .show_ui(ui, |ui| {
@@ -219,9 +220,9 @@ impl Editor {
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 key_grid(ui, keymap.a98, |ui, key, width| {
-                    let selected = self.selected.is_some_and(|active| {
-                        (active.row, active.column) == (key.row, key.column)
-                    });
+                    let selected = self
+                        .selected
+                        .is_some_and(|active| (active.row, active.column) == (key.row, key.column));
                     let actual = keymap.get(layer, key);
                     let changed = actual != key.factory[usize::from(layer)];
                     let (fill, skirt, border) = if selected {
@@ -254,54 +255,61 @@ impl Editor {
         ui.add_space(6.0);
         let Some(key) = self.selected else {
             ui.label(
-                RichText::new("Выберите клавишу на раскладке, чтобы изменить её назначение.")
-                    .size(13.0)
-                    .color(TEXT_SECONDARY),
+                RichText::new(tr!(
+                    "Выберите клавишу на раскладке, чтобы изменить её назначение."
+                ))
+                .size(13.0)
+                .color(TEXT_SECONDARY),
             );
             return None;
         };
         theme::divider(ui);
         let saved = keymap.get(layer, key);
         let binding = self.draft.get_or_insert(saved);
-        theme::setting_row(ui, &format!("Клавиша {}", key.label), None, |ui| {
-            egui::ComboBox::from_id_salt("key-action")
-                .selected_text(binding_name(*binding))
-                .width(200.0)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(binding, 0, "Отключена");
-                    ui.selectable_value(binding, 1, "Прозрачная");
-                    ui.selectable_value(
-                        binding,
-                        key.factory[usize::from(layer)],
-                        "Заводское назначение",
-                    );
-                    ui.separator();
-                    for physical in layout_rows(keymap.a98).iter().flat_map(|row| row.iter()) {
-                        let value = physical.factory[0];
-                        ui.selectable_value(binding, value, binding_name(value));
-                    }
-                    ui.separator();
-                    for (value, label) in MEDIA {
-                        ui.selectable_value(binding, value, label);
-                    }
-                    if macro_slots > 0 {
+        theme::setting_row(
+            ui,
+            &tr_format!("Клавиша {}", "Key {}", key.label),
+            None,
+            |ui| {
+                egui::ComboBox::from_id_salt("key-action")
+                    .selected_text(binding_name(*binding))
+                    .width(200.0)
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(binding, 0, tr!("Отключена"));
+                        ui.selectable_value(binding, 1, tr!("Прозрачная"));
+                        ui.selectable_value(
+                            binding,
+                            key.factory[usize::from(layer)],
+                            tr!("Заводское назначение"),
+                        );
                         ui.separator();
-                        for slot in 0..macro_slots {
-                            ui.selectable_value(
-                                binding,
-                                0x7700 + slot as u16,
-                                format!("Макрос M{}", slot + 1),
-                            );
+                        for physical in layout_rows(keymap.a98).iter().flat_map(|row| row.iter()) {
+                            let value = physical.factory[0];
+                            ui.selectable_value(binding, value, binding_name(value));
                         }
-                    }
-                });
-        });
+                        ui.separator();
+                        for (value, label) in *MEDIA {
+                            ui.selectable_value(binding, value, label);
+                        }
+                        if macro_slots > 0 {
+                            ui.separator();
+                            for slot in 0..macro_slots {
+                                ui.selectable_value(
+                                    binding,
+                                    0x7700 + slot as u16,
+                                    tr_format!("Макрос M{}", "Macro M{}", slot + 1),
+                                );
+                            }
+                        }
+                    });
+            },
+        );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let dirty = saved != *binding;
-            let save =
-                theme::action(ui, "Применить", Some(theme::Icon::Check), true, dirty).clicked();
-            if theme::action(ui, "Отменить", None, false, dirty).clicked() {
+            let save = theme::action(ui, tr!("Применить"), Some(theme::Icon::Check), true, dirty)
+                .clicked();
+            if theme::action(ui, tr!("Отменить"), None, false, dirty).clicked() {
                 *binding = saved;
             }
             save.then_some(KeyChange {
@@ -315,16 +323,17 @@ impl Editor {
     }
 
     fn show_tester(&mut self, ui: &mut Ui, a98: bool) {
-        let events = ui.input(|input| input.events.clone());
-        for event in events {
-            if let egui::Event::Key {
-                key,
-                physical_key,
-                pressed,
-                ..
-            } = event
-                && let Some(code) = testing_code(physical_key.unwrap_or(key))
-            {
+        if ui.input(|input| input.focused) {
+            for (code, pressed) in crate::key_events::take(ui.ctx()) {
+                if code == 0
+                    || !layout_rows(a98)
+                        .iter()
+                        .flat_map(|row| row.iter())
+                        .any(|k| k.factory[0] == code)
+                {
+                    self.unsupported_test_key |= pressed;
+                    continue;
+                }
                 if pressed {
                     if !self.tested.contains(&code) {
                         self.tested.push(code);
@@ -336,15 +345,25 @@ impl Editor {
                     self.pressed.retain(|key| *key != code);
                 }
             }
-        }
-        if !ui.input(|input| input.focused) {
+        } else {
             self.pressed.clear();
         }
         ui.label(
-            RichText::new("Нажимайте клавиши при активном окне ATK Hub.")
+            RichText::new(tr!("Нажимайте клавиши в окне ATK Hub. Fn и системные сочетания могут не передаваться приложению."))
                 .size(13.0)
                 .color(TEXT_SECONDARY),
         );
+        if self.unsupported_test_key {
+            ui.label(
+                RichText::new(if crate::locale::russian() {
+                    "Некоторые клавиши не поддерживаются тестером этой раскладки."
+                } else {
+                    "Some keys are not supported by this layout's tester."
+                })
+                .size(12.0)
+                .color(TEXT_SECONDARY),
+            );
+        }
         ui.add_space(4.0);
         theme::inset_panel()
             .inner_margin(Margin::same(10))
@@ -376,9 +395,18 @@ impl Editor {
                 });
             });
         ui.add_space(6.0);
-        if theme::action(ui, "Очистить тест", None, false, !self.tested.is_empty()).clicked() {
+        if theme::action(
+            ui,
+            tr!("Очистить тест"),
+            None,
+            false,
+            !self.tested.is_empty(),
+        )
+        .clicked()
+        {
             self.tested.clear();
             self.pressed.clear();
+            self.unsupported_test_key = false;
         }
     }
 }
@@ -389,46 +417,67 @@ pub(crate) fn key_grid(ui: &mut Ui, a98: bool, mut draw: impl FnMut(&mut Ui, Phy
         .iter()
         .map(|row| row.iter().map(|key| key.width + key.gap).sum::<f32>())
         .fold(0.0, f32::max);
-    let unit = ((ui.available_width() - 28.0) / widest).clamp(25.0, 38.0);
+    let unit = (ui.available_width() / widest).clamp(29.0, 56.0);
     egui::ScrollArea::horizontal().show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
         for row in rows {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.5;
+                ui.spacing_mut().item_spacing.x = 3.0;
                 for &key in *row {
                     if key.gap > 0.0 {
                         ui.add_space(key.gap * unit);
                     }
-                    draw(ui, key, key.width * unit);
+                    draw(ui, key, key.width * unit - 3.0);
                 }
             });
         }
     });
 }
 
-const MEDIA: [(u16, &str); 7] = [
-    (0x00AF, "Остановить воспроизведение"),
-    (0x00AC, "Предыдущий трек"),
-    (0x00AB, "Следующий трек"),
-    (0x00B0, "Воспроизведение / пауза"),
-    (0x00A8, "Выключить звук"),
-    (0x00AA, "Уменьшить громкость"),
-    (0x00A9, "Увеличить громкость"),
-];
+#[test]
+fn a87_key_groups_align() {
+    let rows = layout_rows(false);
+    let end = |row: usize, label: &str| {
+        let mut x = 0.0;
+        for key in rows[row] {
+            x += key.gap + key.width;
+            if key.label == label {
+                return x;
+            }
+        }
+        panic!("missing {label}");
+    };
+    assert_eq!(end(0, "Esc"), 1.0);
+    assert_eq!(end(3, "Enter"), end(1, "Back"));
+    assert_eq!(end(4, "↑"), end(5, "↓"));
+    assert_eq!(end(5, "→"), end(1, "PgUp"));
+}
+
+static MEDIA: std::sync::LazyLock<[(u16, &'static str); 7]> = std::sync::LazyLock::new(|| {
+    [
+        (0x00AF, tr!("Остановить воспроизведение")),
+        (0x00AC, tr!("Предыдущий трек")),
+        (0x00AB, tr!("Следующий трек")),
+        (0x00B0, tr!("Воспроизведение / пауза")),
+        (0x00A8, tr!("Выключить звук")),
+        (0x00AA, tr!("Уменьшить громкость")),
+        (0x00A9, tr!("Увеличить громкость")),
+    ]
+});
 
 pub fn binding_name(value: u16) -> String {
     match value {
-        0 => return "Отключена".into(),
-        1 => return "Прозрачная".into(),
-        224 => return "Ctrl левый".into(),
-        225 => return "Shift левый".into(),
-        226 => return "Alt левый".into(),
-        227 => return "Win левый".into(),
-        228 => return "Ctrl правый".into(),
-        229 => return "Shift правый".into(),
-        230 => return "Alt правый".into(),
-        231 => return "Win правый".into(),
-        0x7700..=0x771f => return format!("Макрос M{}", (value & 0xff) + 1),
+        0 => return tr!("Отключена").into(),
+        1 => return tr!("Прозрачная").into(),
+        224 => return tr!("Ctrl левый").into(),
+        225 => return tr!("Shift левый").into(),
+        226 => return tr!("Alt левый").into(),
+        227 => return tr!("Win левый").into(),
+        228 => return tr!("Ctrl правый").into(),
+        229 => return tr!("Shift правый").into(),
+        230 => return tr!("Alt правый").into(),
+        231 => return tr!("Win правый").into(),
+        0x7700..=0x771f => return tr_format!("Макрос M{}", "Macro M{}", (value & 0xff) + 1),
         _ => {}
     }
     layout::ROWS

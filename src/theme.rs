@@ -1,11 +1,11 @@
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, FontFamily, FontId, Frame, Layout, Margin,
-    Painter, Pos2, Rect, Response, RichText, Shape, Stroke, StrokeKind, Ui,
+    self, Align, Align2, Color32, CornerRadius, FontFamily, FontId, Frame, Layout, Margin, Painter,
+    Pos2, Rect, Response, RichText, Shape, Stroke, StrokeKind, Ui,
 };
 
-pub const BG: Color32 = Color32::from_rgb(17, 18, 20);
-pub const SIDEBAR: Color32 = Color32::from_rgb(22, 24, 27);
-pub const SURFACE: Color32 = Color32::from_rgb(27, 29, 33);
+pub const BG: Color32 = Color32::from_rgb(16, 17, 19);
+pub const SIDEBAR: Color32 = Color32::from_rgb(24, 25, 28);
+pub const SURFACE: Color32 = Color32::from_rgb(30, 32, 36);
 pub const INSET: Color32 = Color32::from_rgb(19, 21, 24);
 pub const CONTROL: Color32 = Color32::from_rgb(34, 37, 43);
 pub const CONTROL_HOVER: Color32 = Color32::from_rgb(44, 48, 56);
@@ -14,10 +14,10 @@ pub const BORDER: Color32 = Color32::from_rgb(42, 46, 54);
 pub const BORDER_STRONG: Color32 = Color32::from_rgb(60, 65, 76);
 
 pub const TEXT: Color32 = Color32::from_rgb(240, 242, 245);
-pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(154, 160, 172);
-pub const MUTED: Color32 = Color32::from_rgb(106, 112, 124);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(174, 178, 187);
+pub const MUTED: Color32 = Color32::from_rgb(137, 143, 156);
 
-pub const ACCENT: Color32 = Color32::from_rgb(239, 91, 37);
+pub const ACCENT: Color32 = Color32::from_rgb(249, 99, 40);
 pub const ACCENT_HOVER: Color32 = Color32::from_rgb(248, 110, 58);
 pub const ACCENT_PRESSED: Color32 = Color32::from_rgb(212, 74, 25);
 pub const ACCENT_SUBTLE: Color32 = Color32::from_rgb(46, 29, 24);
@@ -30,39 +30,94 @@ pub const WARN_BG: Color32 = Color32::from_rgb(51, 39, 20);
 pub const ERROR: Color32 = Color32::from_rgb(240, 88, 88);
 pub const ERROR_BG: Color32 = Color32::from_rgb(46, 24, 26);
 
-pub fn configure(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    for (name, file) in [
-        (
-            "Source Sans 3",
-            include_bytes!("../assets/SourceSans3-Regular.ttf").as_slice(),
-        ),
-        (
-            "Source Sans 3 Semibold",
-            include_bytes!("../assets/SourceSans3-Semibold.ttf").as_slice(),
-        ),
-    ] {
+#[cfg(target_os = "linux")]
+pub fn font_families() -> &'static [String] {
+    static FAMILIES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+        let Ok(output) = std::process::Command::new("fc-list")
+            .args([":scalable=true:lang=ru:index=0", "-f", "%{family[0]}\n"])
+            .output()
+        else {
+            return Vec::new();
+        };
+        let mut names: Vec<_> = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .filter(|s| !s.is_empty() && !s.contains([':', ',', '\\']))
+            .map(str::to_owned)
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    });
+    &FAMILIES
+}
+
+#[cfg(target_os = "linux")]
+fn font_path(family: &str, bold: bool) -> std::path::PathBuf {
+    let mut pattern = family.to_owned();
+    if bold {
+        pattern.push_str(":weight=demibold");
+    }
+    if let Ok(output) = std::process::Command::new("fc-match")
+        .args(["-f", "%{file}", "--", &pattern])
+        .output()
+        && output.status.success()
+        && !output.stdout.is_empty()
+    {
+        use std::os::unix::ffi::OsStringExt;
+        return std::ffi::OsString::from_vec(output.stdout).into();
+    }
+    [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+    ]
+    .into_iter()
+    .map(std::path::PathBuf::from)
+    .find(|p| p.is_file())
+    .unwrap_or_default()
+}
+
+#[cfg(windows)]
+fn font_path(_family: &str, bold: bool) -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into()))
+        .join("Fonts")
+        .join(if bold { "seguisb.ttf" } else { "segoeui.ttf" })
+}
+
+fn system_fonts(family: &str) -> Result<egui::FontDefinitions, String> {
+    let mut fonts = egui::FontDefinitions::empty();
+    let regular = std::fs::read(font_path(family, false))
+        .map_err(|e| format!("Cannot load system font: {e}"))?;
+    fonts
+        .font_data
+        .insert("system".into(), egui::FontData::from_owned(regular).into());
+    let mut headings = vec!["system".into()];
+    if let Ok(bytes) = std::fs::read(font_path(family, true)) {
         fonts
             .font_data
-            .insert(name.into(), egui::FontData::from_static(file).into());
+            .insert("semibold".into(), egui::FontData::from_owned(bytes).into());
+        headings.insert(0, "semibold".into());
     }
-    fonts
-        .families
-        .entry(FontFamily::Proportional)
-        .or_default()
-        .insert(0, "Source Sans 3".into());
-    fonts
-        .families
-        .entry(FontFamily::Monospace)
-        .or_default()
-        .push("Source Sans 3".into());
-    fonts
-        .families
-        .insert(semibold(), vec!["Source Sans 3 Semibold".into()]);
-    ctx.set_fonts(fonts);
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        fonts.families.insert(family, vec!["system".into()]);
+    }
+    fonts.families.insert(semibold(), headings);
+    #[cfg(target_os = "linux")]
+    if family != DEFAULT_FONT
+        && let Ok(bytes) = std::fs::read(font_path(DEFAULT_FONT, false))
+    {
+        fonts
+            .font_data
+            .insert("fallback".into(), egui::FontData::from_owned(bytes).into());
+        for names in fonts.families.values_mut() {
+            names.push("fallback".into());
+        }
+    }
+    Ok(fonts)
+}
 
+pub fn configure(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
-    style.animation_time = if animations_enabled() { 0.14 } else { 0.0 };
     style.visuals = egui::Visuals::dark();
     style.visuals.override_text_color = Some(TEXT);
     style.visuals.panel_fill = BG;
@@ -103,7 +158,7 @@ pub fn configure(ctx: &egui::Context) {
 
     for (role, font) in [
         (egui::TextStyle::Body, FontId::proportional(14.0)),
-        (egui::TextStyle::Button, FontId::proportional(14.0)),
+        (egui::TextStyle::Button, FontId::new(14.0, semibold())),
         (egui::TextStyle::Small, FontId::proportional(12.0)),
         (egui::TextStyle::Monospace, FontId::monospace(13.0)),
         (egui::TextStyle::Heading, FontId::new(18.0, semibold())),
@@ -144,7 +199,7 @@ fn animations_enabled() -> bool {
 }
 
 pub fn semibold() -> FontFamily {
-    FontFamily::Name("Source Sans 3 Semibold".into())
+    FontFamily::Name("semibold".into())
 }
 
 pub fn heading(text: impl Into<String>, size: f32) -> RichText {
@@ -166,9 +221,8 @@ pub fn section_label(ui: &mut Ui, text: &str) -> Response {
 pub fn panel() -> Frame {
     Frame::new()
         .fill(SURFACE)
-        .stroke(Stroke::new(1.0_f32, BORDER))
-        .corner_radius(8)
-        .inner_margin(Margin::same(16))
+        .corner_radius(12)
+        .inner_margin(Margin::same(20))
 }
 
 pub fn inset_panel() -> Frame {
@@ -205,6 +259,7 @@ pub enum Icon {
     Games,
     Backups,
     Diagnostics,
+    Settings,
     Folder,
     Trash,
     Record,
@@ -391,6 +446,12 @@ pub fn icon(painter: &Painter, center: Pos2, icon: Icon, ink: Color32) {
             );
             painter.line_segment([pt(-2.2, 1.2), pt(2.2, 1.2)], stroke);
         }
+        Icon::Settings => {
+            for (y, x) in [(-5.0, -3.0), (0.0, 3.0), (5.0, -1.0)] {
+                painter.line_segment([pt(-7.0, y), pt(7.0, y)], stroke);
+                painter.circle_filled(pt(x, y), 2.2, ink);
+            }
+        }
         Icon::Diagnostics => {
             painter.add(Shape::line(
                 vec![
@@ -445,7 +506,7 @@ pub fn action(
     primary: bool,
     enabled: bool,
 ) -> Response {
-    action_sized(ui, text, symbol, primary, enabled, 34.0, 14.0, 14.0)
+    action_sized(ui, text, symbol, primary, enabled, [34.0, 14.0, 14.0])
 }
 
 pub fn action_compact(
@@ -455,7 +516,7 @@ pub fn action_compact(
     primary: bool,
     enabled: bool,
 ) -> Response {
-    action_sized(ui, text, symbol, primary, enabled, 30.0, 11.0, 13.5)
+    action_sized(ui, text, symbol, primary, enabled, [32.0, 11.0, 14.0])
 }
 
 fn action_sized(
@@ -464,9 +525,7 @@ fn action_sized(
     symbol: Option<Icon>,
     primary: bool,
     enabled: bool,
-    height: f32,
-    pad_x: f32,
-    font_size: f32,
+    [height, pad_x, font_size]: [f32; 3],
 ) -> Response {
     let enabled = enabled && ui.is_enabled();
     let font = FontId::new(font_size, semibold());
@@ -497,7 +556,13 @@ fn action_sized(
     };
     let rect = response.rect;
     let painter = ui.painter();
-    painter.rect(rect, 6, fill, Stroke::new(1.0_f32, border), StrokeKind::Inside);
+    painter.rect(
+        rect,
+        6,
+        fill,
+        Stroke::new(1.0_f32, border),
+        StrokeKind::Inside,
+    );
     if response.has_focus() {
         painter.rect_stroke(
             rect.expand(1.5),
@@ -531,11 +596,11 @@ pub fn toggle(ui: &mut Ui, value: &mut bool, label: &str) -> Response {
             let (rect, switch_resp) =
                 ui.allocate_exact_size(egui::vec2(36.0, 20.0), egui::Sense::click());
             let label_resp = ui.add(
-                egui::Label::new(
-                    RichText::new(label)
-                        .size(14.0)
-                        .color(if enabled { TEXT } else { MUTED }),
-                )
+                egui::Label::new(RichText::new(label).size(14.0).color(if enabled {
+                    TEXT
+                } else {
+                    MUTED
+                }))
                 .sense(egui::Sense::click()),
             );
             let combined = switch_resp.union(label_resp);
@@ -591,8 +656,10 @@ pub fn toggle(ui: &mut Ui, value: &mut bool, label: &str) -> Response {
 
 pub fn segmented_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
     let enabled = ui.is_enabled();
-    let font = FontId::new(13.0, if selected { semibold() } else { FontFamily::Proportional });
-    let galley = ui.painter().layout_no_wrap(label.into(), font.clone(), TEXT);
+    let font = FontId::new(14.0, semibold());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.into(), font.clone(), TEXT);
     let width = (galley.size().x + 20.0).max(46.0);
     let response = ui.add(
         egui::Button::new(RichText::new(label).color(Color32::TRANSPARENT))
@@ -614,39 +681,60 @@ pub fn segmented_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
             Stroke::new(1.0_f32, border),
             StrokeKind::Inside,
         );
-        ui.painter()
-            .text(response.rect.center(), Align2::CENTER_CENTER, label, font, ink);
+        ui.painter().text(
+            response.rect.center(),
+            Align2::CENTER_CENTER,
+            label,
+            font,
+            ink,
+        );
     }
     response
 }
 
 pub fn tab_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
-    let font = FontId::new(14.5, if selected { semibold() } else { FontFamily::Proportional });
-    let galley = ui.painter().layout_no_wrap(label.into(), font.clone(), TEXT);
-    let width = galley.size().x + 24.0;
+    let font = FontId::new(14.5, semibold());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.into(), font.clone(), TEXT);
+    let width = galley.size().x
+        + if ui.ctx().content_rect().width() < 820.0 {
+            12.0
+        } else {
+            24.0
+        };
     let response = ui.add(
         egui::Button::new(RichText::new(label).color(Color32::TRANSPARENT))
             .frame(false)
             .selected(selected)
-            .min_size(egui::vec2(width, 36.0)),
+            .min_size(egui::vec2(width, 42.0)),
     );
     if ui.is_rect_visible(response.rect) {
         let rect = response.rect;
         let ink = if selected {
-            TEXT
+            ACCENT_HOVER
         } else if response.hovered() {
             TEXT
         } else {
             TEXT_SECONDARY
         };
         if response.hovered() && !selected {
-            ui.painter().rect_filled(rect.shrink2(egui::vec2(2.0, 4.0)), 5, CONTROL.gamma_multiply(0.55));
+            ui.painter().rect_filled(
+                rect.shrink2(egui::vec2(2.0, 4.0)),
+                5,
+                CONTROL.gamma_multiply(0.55),
+            );
         }
-        ui.painter()
-            .text(rect.center() - egui::vec2(0.0, 1.0), Align2::CENTER_CENTER, label, font, ink);
+        ui.painter().text(
+            rect.center() - egui::vec2(0.0, 1.0),
+            Align2::CENTER_CENTER,
+            label,
+            font,
+            ink,
+        );
         if selected {
             let line = Rect::from_min_max(
-                egui::pos2(rect.left() + 6.0, rect.bottom() - 2.0),
+                egui::pos2(rect.left() + 6.0, rect.bottom() - 3.0),
                 egui::pos2(rect.right() - 6.0, rect.bottom()),
             );
             ui.painter().rect_filled(line, 1, ACCENT);
@@ -682,13 +770,8 @@ pub fn notice_banner(ui: &mut Ui, is_error: bool, text: &str) {
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.add(
-                egui::Label::new(
-                    RichText::new(text)
-                        .size(13.5)
-                        .family(semibold())
-                        .color(ink),
-                )
-                .wrap(),
+                egui::Label::new(RichText::new(text).size(13.5).family(semibold()).color(ink))
+                    .wrap(),
             );
         })
         .response;
@@ -739,6 +822,14 @@ pub fn setting_row(
     hint: Option<&str>,
     add_control: impl FnOnce(&mut Ui),
 ) {
+    if ui.available_width() < 460.0 {
+        ui.label(RichText::new(label).size(14.0));
+        if let Some(hint) = hint {
+            ui.label(RichText::new(hint).size(12.0).color(MUTED));
+        }
+        ui.horizontal_wrapped(add_control);
+        return;
+    }
     ui.horizontal(|ui| {
         ui.set_min_height(32.0);
         let available = ui.available_width();
@@ -747,11 +838,10 @@ pub fn setting_row(
             egui::vec2(left_width, 28.0),
             Layout::top_down(Align::LEFT),
             |ui| {
+                ui.set_min_width(left_width);
                 ui.add(egui::Label::new(RichText::new(label).size(14.0).color(TEXT)).wrap());
                 if let Some(hint) = hint {
-                    ui.add(
-                        egui::Label::new(RichText::new(hint).size(12.0).color(MUTED)).wrap(),
-                    );
+                    ui.add(egui::Label::new(RichText::new(hint).size(12.0).color(MUTED)).wrap());
                 }
             },
         );
@@ -794,7 +884,16 @@ pub fn paint_keycap(
         Stroke::new(1.0_f32, if hovered { BORDER_STRONG } else { border }),
         StrokeKind::Inside,
     );
-    let font_size = if label.chars().count() > 4 { 10.5 } else { 12.0 };
+    let font_size = if label.chars().count() > 4 {
+        10.5
+    } else {
+        12.0
+    };
+    let label_width = painter
+        .layout_no_wrap(label.into(), FontId::new(font_size, semibold()), ink)
+        .size()
+        .x;
+    let font_size = font_size * ((width - 3.0) / label_width).min(1.0);
     painter.text(
         top_rect.center(),
         Align2::CENTER_CENTER,
@@ -812,14 +911,19 @@ pub fn paint_keycap(
     response
 }
 
-pub fn nav_item(
-    ui: &mut Ui,
-    icon_kind: Icon,
-    label: &str,
-    active: bool,
-) -> Response {
+pub fn nav_item(ui: &mut Ui, icon_kind: Icon, label: &str, active: bool) -> Response {
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(
+            width,
+            if ui.ctx().content_rect().height() < 540.0 {
+                34.0
+            } else {
+                40.0
+            },
+        ),
+        egui::Sense::click(),
+    );
     if !ui.is_rect_visible(rect) {
         return response;
     }
@@ -841,23 +945,16 @@ pub fn nav_item(
         painter.rect_filled(rect, 6, SURFACE);
     }
     if response.has_focus() {
-        painter.rect_stroke(
-            rect,
-            6,
-            Stroke::new(1.5_f32, ACCENT),
-            StrokeKind::Inside,
-        );
+        painter.rect_stroke(rect, 6, Stroke::new(1.5_f32, ACCENT), StrokeKind::Inside);
     }
     let icon_ink = if active { ACCENT } else { TEXT_SECONDARY };
-    icon(painter, rect.left_center() + egui::vec2(19.0, 0.0), icon_kind, icon_ink);
-    let font = FontId::new(
-        14.0,
-        if active {
-            semibold()
-        } else {
-            FontFamily::Proportional
-        },
+    icon(
+        painter,
+        rect.left_center() + egui::vec2(19.0, 0.0),
+        icon_kind,
+        icon_ink,
     );
+    let font = FontId::new(14.0, semibold());
     let text_ink = if active || response.hovered() {
         TEXT
     } else {
@@ -900,5 +997,121 @@ pub fn dot_grid(painter: &Painter, rect: Rect, spacing: f32, color: Color32) {
             y += spacing;
         }
         x += spacing;
+    }
+}
+
+const DEFAULT_FONT: &str = "sans-serif:lang=ru:charset=2190-2193";
+
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize, PartialEq)]
+#[serde(default)]
+pub struct Appearance {
+    pub scale: u16,
+    pub animations: bool,
+    #[cfg(target_os = "linux")]
+    pub font: String,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            scale: 100,
+            animations: animations_enabled(),
+            #[cfg(target_os = "linux")]
+            font: String::new(),
+        }
+    }
+}
+
+impl Appearance {
+    pub const SCALES: [u16; 4] = [90, 100, 110, 120];
+
+    fn path() -> crate::devices::Result<std::path::PathBuf> {
+        crate::game::config_path().map(|path| path.with_file_name("appearance.json"))
+    }
+
+    pub fn load() -> crate::devices::Result<Self> {
+        Self::load_from(&Self::path()?)
+    }
+
+    fn load_from(path: &std::path::Path) -> crate::devices::Result<Self> {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let value: Self = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+                if !Self::SCALES.contains(&value.scale) {
+                    return Err(tr!("Недопустимый масштаб интерфейса").into());
+                }
+                Ok(value)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    pub fn save(&self) -> crate::devices::Result<()> {
+        self.save_to(&Self::path()?)
+    }
+
+    fn save_to(&self, path: &std::path::Path) -> crate::devices::Result<()> {
+        Self::load_from(path)?;
+        std::fs::create_dir_all(path.parent().ok_or(tr!("Нет папки настроек"))?)
+            .map_err(|e| e.to_string())?;
+        let bytes = serde_json::to_vec_pretty(&self).map_err(|e| e.to_string())?;
+        crate::profiles::write_atomic(path, &bytes).map_err(|e| e.to_string())
+    }
+
+    pub fn fonts(&self) -> Result<egui::FontDefinitions, String> {
+        #[cfg(target_os = "linux")]
+        if !self.font.is_empty() && font_families().contains(&self.font) {
+            return system_fonts(&self.font).or_else(|_| system_fonts(DEFAULT_FONT));
+        }
+        system_fonts(DEFAULT_FONT)
+    }
+
+    pub fn apply(&self, ctx: &egui::Context) {
+        ctx.set_zoom_factor(f32::from(self.scale) / 100.0);
+        let mut style = (*ctx.style()).clone();
+        style.animation_time = if self.animations { 0.14 } else { 0.0 };
+        ctx.set_style(style);
+    }
+}
+
+#[cfg(test)]
+mod appearance_tests {
+    use super::*;
+
+    #[test]
+    fn save_preserves_invalid_existing_config() {
+        let dir = std::env::temp_dir().join(format!(
+            "atk-appearance-invalid-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("appearance.json");
+        for bytes in [
+            b"invalid JSON".as_slice(),
+            br#"{"scale":0,"animations":false}"#.as_slice(),
+        ] {
+            std::fs::write(&path, bytes).unwrap();
+            assert!(Appearance::default().save_to(&path).is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn appearance_survives_reload_and_rejects_invalid_scale() {
+        let dir = std::env::temp_dir().join(format!("atk-appearance-test-{}", std::process::id()));
+        let path = dir.join("appearance.json");
+        let value = Appearance {
+            scale: 110,
+            animations: false,
+            #[cfg(target_os = "linux")]
+            font: "Example".into(),
+        };
+        value.save_to(&path).unwrap();
+        assert_eq!(Appearance::load_from(&path).unwrap(), value);
+        std::fs::write(&path, br#"{"scale":0,"animations":false}"#).unwrap();
+        assert!(Appearance::load_from(&path).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

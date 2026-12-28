@@ -3,9 +3,21 @@ use crate::{
     theme,
 };
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Rect, Stroke, StrokeKind, TextureHandle,
-    epaint::Shadow,
+    self, Align2, Color32, FontId, Painter, Rect, Stroke, StrokeKind, TextureHandle, epaint::Shadow,
 };
+
+pub fn stage(painter: &Painter, rect: Rect) {
+    // A soft key light separates dark product photos from the graphite canvas.
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.center(), Color32::from_rgb(60, 63, 68));
+    for i in 0..48 {
+        let angle = std::f32::consts::TAU * i as f32 / 48.0;
+        let offset = egui::vec2(angle.cos(), angle.sin()) * rect.size() * 0.5;
+        mesh.colored_vertex(rect.center() + offset, theme::BG);
+        mesh.add_triangle(0, i + 1, (i + 1) % 48 + 1);
+    }
+    painter.add(mesh);
+}
 
 pub fn draw(
     painter: &Painter,
@@ -16,8 +28,6 @@ pub fn draw(
     primary: Option<&TextureHandle>,
     paired: Option<&TextureHandle>,
 ) {
-    theme::dot_grid(painter, rect, 16.0, theme::BORDER.gamma_multiply(0.6));
-
     let color =
         light.map(|light| Color32::from_rgb(light.color[0], light.color[1], light.color[2]));
     let mut main = rect.shrink2(egui::vec2(10.0, 10.0));
@@ -29,7 +39,10 @@ pub fn draw(
         painter.line_segment(
             [
                 egui::pos2(split, rect.top() + 14.0),
-                egui::pos2(split, rect.bottom() - if light.is_some() { 18.0 } else { 14.0 }),
+                egui::pos2(
+                    split,
+                    rect.bottom() - if light.is_some() { 18.0 } else { 14.0 },
+                ),
             ],
             Stroke::new(1.0_f32, theme::BORDER.gamma_multiply(0.75)),
         );
@@ -108,11 +121,7 @@ fn receiver(painter: &Painter, rect: Rect, color: Option<Color32>, brand: Option
         StrokeKind::Inside,
     );
     for y in [-12.0, 12.0] {
-        painter.rect_filled(
-            area(143.0, y, 12.0, 8.0),
-            2,
-            Color32::from_rgb(22, 24, 27),
-        );
+        painter.rect_filled(area(143.0, y, 12.0, 8.0), 2, Color32::from_rgb(22, 24, 27));
     }
 
     // Matte carbon-graphite dongle chassis

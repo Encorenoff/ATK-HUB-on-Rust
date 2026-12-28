@@ -2,7 +2,7 @@ use crate::{
     catalog::Driver,
     devices::{Device, Result, Session},
     keymap,
-    theme::{self, ACCENT, BORDER, BORDER_STRONG, Icon, INSET, TEXT_SECONDARY},
+    theme::{self, ACCENT, BORDER, BORDER_STRONG, INSET, Icon, TEXT_SECONDARY},
 };
 use eframe::egui::{Color32, Margin, RichText, Sense, Ui};
 use std::{collections::BTreeMap, thread, time::Duration};
@@ -35,7 +35,7 @@ pub enum Response {
 
 pub fn run(device: &Device, command: Command) -> Result<Response> {
     if !device.is_hfd() {
-        return Err("Поклавишная подсветка недоступна для этой модели".into());
+        return Err(tr!("Поклавишная подсветка недоступна для этой модели").into());
     }
     let session = Session::open(device)?;
     match command {
@@ -58,7 +58,7 @@ pub fn apply(device: &Device, session: &Session, edits: &[Edit]) -> Result<()> {
     } in edits
     {
         if row >= ROWS || column >= COLS || !keymap::valid_position(0, row, column, a98) {
-            return Err("Эта позиция отсутствует в раскладке".into());
+            return Err(tr!("Эта позиция отсутствует в раскладке").into());
         }
         let start = column / BLOCK * BLOCK;
         let (_, new) = match blocks.entry((row, start)) {
@@ -72,7 +72,7 @@ pub fn apply(device: &Device, session: &Session, edits: &[Edit]) -> Result<()> {
         let current = &mut new[offset..offset + 3];
         if current != updated {
             if current != saved {
-                return Err("Цвет клавиши изменился. Считайте подсветку заново.".into());
+                return Err(tr!("Цвет клавиши изменился. Считайте подсветку заново.").into());
             }
             current.copy_from_slice(&updated);
         }
@@ -101,9 +101,15 @@ pub fn apply(device: &Device, session: &Session, edits: &[Edit]) -> Result<()> {
         restored &= save(session, device).is_ok();
         restored &= verify(session, blocks[..attempted].iter().map(|(old, _)| old)).is_ok();
         return Err(if restored {
-            format!("{error}. Прежние цвета восстановлены.")
+            tr_format!(
+                "{error}. Прежние цвета восстановлены.",
+                "{error}. Previous colors restored."
+            )
         } else {
-            format!("{error}. Считайте подсветку заново, чтобы проверить цвета.")
+            tr_format!(
+                "{error}. Считайте подсветку заново, чтобы проверить цвета.",
+                "{error}. Reload lighting to verify colors."
+            )
         });
     }
     Ok(())
@@ -152,7 +158,7 @@ fn read_block(session: &Session, row: u8, column: u8) -> Result<Packet> {
         let position = rgb_offset(index) - 1;
         payload[position] != request[position]
     }) {
-        return Err("Клавиатура вернула неожиданные адреса светодиодов".into());
+        return Err(tr!("Клавиатура вернула неожиданные адреса светодиодов").into());
     }
     Ok(payload)
 }
@@ -173,7 +179,7 @@ fn verify<'a>(session: &Session, blocks: impl Iterator<Item = &'a Packet>) -> Re
     for block in blocks {
         let end = rgb_offset((COLS - block[3]).min(BLOCK)) - 1;
         if read_block(session, block[2], block[3])?[5..end] != block[5..end] {
-            return Err("Клавиатура вернула другие цвета".into());
+            return Err(tr!("Клавиатура вернула другие цвета").into());
         }
     }
     Ok(())
@@ -216,16 +222,24 @@ impl Editor {
         theme::panel()
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
-                ui.label(theme::heading("Цвет отдельных клавиш", 19.0));
+                ui.label(theme::heading(tr!("Цвет отдельных клавиш"), 19.0));
                 ui.label(
-                    RichText::new("Рисунок отображается в режиме «Пользовательский рисунок».")
-                        .size(13.0)
-                        .color(TEXT_SECONDARY),
+                    RichText::new(tr!(
+                        "Рисунок отображается в режиме «Пользовательский рисунок»."
+                    ))
+                    .size(13.0)
+                    .color(TEXT_SECONDARY),
                 );
                 ui.add_space(4.0);
                 let pending = self.dirty();
-                if theme::action_compact(ui, "Считать рисунок", Some(Icon::Reload), false, !pending)
-                    .clicked()
+                if theme::action_compact(
+                    ui,
+                    tr!("Считать рисунок"),
+                    Some(Icon::Reload),
+                    false,
+                    !pending,
+                )
+                .clicked()
                 {
                     return Some(Command::Read);
                 }
@@ -284,13 +298,7 @@ impl Editor {
                 let original = saved[matrix_index(row, column)];
                 theme::divider(ui);
                 ui.horizontal_wrapped(|ui| {
-                    theme::badge(
-                        ui,
-                        selected_label,
-                        theme::TEXT,
-                        INSET,
-                        Some(BORDER),
-                    );
+                    theme::badge(ui, selected_label, theme::TEXT, INSET, Some(BORDER));
                     ui.color_edit_button_srgb(&mut self.draft);
                     ui.label(
                         RichText::new(format!(
@@ -302,9 +310,9 @@ impl Editor {
                         .color(TEXT_SECONDARY),
                     );
                     let dirty = original != self.draft;
-                    let apply =
-                        theme::action(ui, "Применить", Some(Icon::Check), true, dirty).clicked();
-                    if theme::action(ui, "Отменить", None, false, dirty).clicked() {
+                    let apply = theme::action(ui, tr!("Применить"), Some(Icon::Check), true, dirty)
+                        .clicked();
+                    if theme::action(ui, tr!("Отменить"), None, false, dirty).clicked() {
                         self.draft = original;
                     }
                     apply.then_some(Command::Apply(Edit {
