@@ -53,12 +53,14 @@ pub fn inspect(bytes: &[u8]) -> Result<Package> {
 }
 
 fn parse(bytes: &[u8]) -> Result<Image<'_>> {
-    let bad = "Повреждённый пакет BitMouse FWATKPAK";
+    let bad = tr!("Повреждённый пакет BitMouse FWATKPAK");
     if !bytes.starts_with(b"FWATKPAK") || bytes.len() < HEADER + 32 {
         return Err(bad.into());
     }
     if &bytes[128..132] == b"ATKE" {
-        return Err("Этот зашифрованный пакет BitMouse поддерживает официальный центр ATK".into());
+        return Err(
+            tr!("Этот зашифрованный пакет BitMouse поддерживает официальный центр ATK").into(),
+        );
     }
     let u32_at =
         |bytes: &[u8], offset| u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
@@ -107,7 +109,7 @@ fn parse(bytes: &[u8]) -> Result<Image<'_>> {
         match kind {
             0x10 => {
                 if hash || digest[..] != image[start..offset] {
-                    return Err("SHA-256 образа BitMouse не совпадает".into());
+                    return Err(tr!("SHA-256 образа BitMouse не совпадает").into());
                 }
                 hash = true;
             }
@@ -116,7 +118,7 @@ fn parse(bytes: &[u8]) -> Result<Image<'_>> {
         }
     }
     if !hash || !signature {
-        return Err("В образе BitMouse отсутствуют SHA-256 или подпись MCUboot".into());
+        return Err(tr!("В образе BitMouse отсутствуют SHA-256 или подпись MCUboot").into());
     }
     Ok(Image {
         target: (vendor, product),
@@ -170,15 +172,15 @@ pub fn write(
     mut progress: impl FnMut(u8),
 ) -> Result<String> {
     if !supported(device) || !crate::devices::scan()?.contains(device) {
-        return Err("Подключите выбранную мышь BitMouse кабелем".into());
+        return Err(tr!("Подключите выбранную мышь BitMouse кабелем").into());
     }
     let bytes = firmware::load(path)?;
     if Sha256::digest(&bytes)[..] != fingerprint {
-        return Err("Файл изменился после проверки. Проверьте пакет заново.".into());
+        return Err(tr!("Файл изменился после проверки. Проверьте пакет заново.").into());
     }
     let image = parse(&bytes)?;
     if image.target != (device.vendor, device.product) {
-        return Err("VID/PID прошивки отличается от выбранной мыши".into());
+        return Err(tr!("VID/PID прошивки отличается от выбранной мыши").into());
     }
     let version = format!(
         "{}.{}.{}",
@@ -188,7 +190,10 @@ pub fn write(
     let hid = session.hid();
     let before = bitmouse::version(hid, 28, false)?;
     if before == version {
-        return Ok(format!("Версия {version} уже установлена"));
+        return Ok(tr_format!(
+            "Версия {version} уже установлена",
+            "Version {version} already installed"
+        ));
     }
     if acknowledge(
         hid,
@@ -197,7 +202,7 @@ pub fn write(
     )?[7]
         != 0
     {
-        return Err("Мышь BitMouse отклонила начало DFU".into());
+        return Err(tr!("Мышь BitMouse отклонила начало DFU").into());
     }
     let count = image.image.len().div_ceil(CHUNK);
     let mut last = 1;
@@ -214,7 +219,13 @@ pub fn write(
             thread::sleep(Duration::from_millis(100));
             sent = send();
         }
-        sent.map_err(|error| format!("Запись остановилась на блоке {} ({error})", index + 1))?;
+        sent.map_err(|error| {
+            tr_format!(
+                "Запись остановилась на блоке {} ({error})",
+                "Write stopped at block {} ({error})",
+                index + 1
+            )
+        })?;
         let next = ((index + 1) * 90 / count) as u8;
         if next > last {
             last = next;
@@ -230,11 +241,15 @@ pub fn write(
             && bitmouse::version(session.hid(), 28, false).is_ok_and(|actual| actual == version)
         {
             progress(100);
-            return Ok(format!("Мышь подтвердила версию {version}"));
+            return Ok(tr_format!(
+                "Мышь подтвердила версию {version}",
+                "Mouse confirmed version {version}"
+            ));
         }
     }
-    Err(format!(
-        "Передача завершилась. Мышь пока не подтвердила версию {version}."
+    Err(tr_format!(
+        "Передача завершилась. Мышь пока не подтвердила версию {version}.",
+        "Transfer complete. Mouse has yet to confirm version {version}."
     ))
 }
 

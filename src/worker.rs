@@ -28,6 +28,8 @@ pub enum Request {
     VxeScreen(Device, vxe_screen::Command),
     Audio(u16, audio::Command),
     Mixer(Option<(audio::Endpoint, audio::Level, audio::Level)>),
+    Catalog,
+    Download(String, PathBuf),
     Firmware(PathBuf),
     Flash(Device, PathBuf, [u8; 32]),
     #[cfg(windows)]
@@ -59,6 +61,8 @@ pub enum Event {
     VxeScreen(Result<()>),
     Audio(Result<audio::Response>),
     Mixer(audio::Mixer),
+    Catalog(Result<Vec<firmware::Release>>),
+    Download(Result<PathBuf>),
     Firmware(Result<firmware::Package>),
     FirmwareProgress(u8),
     Flashed(Result<String>),
@@ -82,11 +86,15 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
         let mut last_scan = None;
         let mut last_result = None;
         let interval = Duration::from_secs(2);
+        #[cfg(windows)]
         let mut foreground = None;
+        #[cfg(windows)]
         let mut applied = Vec::new();
+        #[cfg(windows)]
         let mut last_attempt = None;
         let saved = game::load();
         journal.record("game-profiles.load", outcome(&saved));
+        #[cfg(windows)]
         let mut bindings = saved.as_ref().cloned().unwrap_or_default();
         let send = |event| {
             let sent = updates.send(event).is_ok();
@@ -115,53 +123,57 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                             );
                         }
                     }
+                    #[cfg(windows)]
                     applied.clear();
                     last_result = Some(current.clone());
                     if !send(Event::Devices(current)) {
                         break;
                     }
                 }
-                let active = if bindings.is_empty() {
-                    None
-                } else {
-                    game::foreground()
-                };
-                if active != foreground {
-                    applied.clear();
-                    last_attempt = None;
-                    foreground = active;
-                }
-                if let (Some(path), Some(Ok(devices))) = (&foreground, &last_result)
-                    && last_attempt
-                        .is_none_or(|time: Instant| time.elapsed() >= Duration::from_secs(6))
+                #[cfg(windows)]
                 {
-                    for binding in bindings
-                        .iter()
-                        .filter(|binding| game::same_path(path, &binding.executable))
-                    {
-                        if applied.contains(&binding.id()) {
-                            continue;
-                        }
-                        let label = path
-                            .file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .into_owned();
-                        let result = game::install(binding, devices);
-                        if result.is_ok() {
-                            applied.push(binding.id());
-                        }
-                        let event = Event::GameResult {
-                            name: label,
-                            result,
-                            manual: false,
-                        };
-                        record_event(&mut journal, &event);
-                        if !send(event) {
-                            return;
-                        }
+                    let active = if bindings.is_empty() {
+                        None
+                    } else {
+                        game::foreground()
+                    };
+                    if active != foreground {
+                        applied.clear();
+                        last_attempt = None;
+                        foreground = active;
                     }
-                    last_attempt = Some(Instant::now());
+                    if let (Some(path), Some(Ok(devices))) = (&foreground, &last_result)
+                        && last_attempt
+                            .is_none_or(|time: Instant| time.elapsed() >= Duration::from_secs(6))
+                    {
+                        for binding in bindings
+                            .iter()
+                            .filter(|binding| game::same_path(path, &binding.executable))
+                        {
+                            if applied.contains(&binding.id()) {
+                                continue;
+                            }
+                            let label = path
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned();
+                            let result = game::install(binding, devices);
+                            if result.is_ok() {
+                                applied.push(binding.id());
+                            }
+                            let event = Event::GameResult {
+                                name: label,
+                                result,
+                                manual: false,
+                            };
+                            record_event(&mut journal, &event);
+                            if !send(event) {
+                                return;
+                            }
+                        }
+                        last_attempt = Some(Instant::now());
+                    }
                 }
             }
 
@@ -232,6 +244,10 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                 }
                 Ok(Request::Audio(product, command)) => Event::Audio(audio::run(product, command)),
                 Ok(Request::Mixer(change)) => Event::Mixer(audio::mixer(change)),
+                Ok(Request::Catalog) => Event::Catalog(firmware::catalog()),
+                Ok(Request::Download(url, path)) => {
+                    Event::Download(firmware::save(&url, &path).map(|()| path))
+                }
                 Ok(Request::Firmware(path)) => Event::Firmware(firmware::inspect(&path)),
                 Ok(Request::Flash(device, path, fingerprint)) => {
                     journal.record("firmware.write", &format!("started {}", device.id()));
@@ -254,10 +270,13 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                 }
                 Ok(Request::SaveGames(updated)) => {
                     let result = game::save(&updated).map(|()| {
-                        bindings = updated;
-                        applied.clear();
-                        last_attempt = None;
-                        bindings.clone()
+                        #[cfg(windows)]
+                        {
+                            bindings.clone_from(&updated);
+                            applied.clear();
+                            last_attempt = None;
+                        }
+                        updated
                     });
                     Event::GamesSaved(result)
                 }
@@ -272,7 +291,7 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                     result: match last_result.as_ref() {
                         Some(Ok(devices)) => game::install(&binding, devices),
                         Some(Err(error)) => Err(error.clone()),
-                        None => Err("Список устройств ещё недоступен".into()),
+                        None => Err(tr!("Список устройств ещё недоступен").into()),
                     },
                     manual: true,
                 },
@@ -310,6 +329,8 @@ fn record_event(journal: &mut Journal, event: &Event) {
         Event::Display(result) => ("display.transfer", outcome(result), None),
         Event::VxeScreen(result) => ("vxe.display", outcome(result), None),
         Event::Audio(result) => ("audio.device", outcome(result), None),
+        Event::Catalog(result) => ("firmware.catalog", outcome(result), None),
+        Event::Download(result) => ("firmware.download", outcome(result), None),
         Event::Firmware(result) => ("firmware.inspect", outcome(result), None),
         Event::Flashed(result) => ("firmware.write", outcome(result), None),
         #[cfg(windows)]
