@@ -30,8 +30,9 @@ jobs:
             pkg-config \
             libudev-dev \
             libwayland-dev \
-            libgl1-mesa-dev \
-            libegl1-mesa-dev \
+            libgtk-3-dev \
+            libvulkan1 \
+            fontconfig \
             libxkbcommon-x11-dev
 
       - name: Install Rust toolchain
@@ -55,17 +56,17 @@ jobs:
           install -Dm644 assets/app-icon.png "stage/${PKG_DIR}/atk-hub-rs.png"
           install -Dm644 installer/linux/atk-hub-rs.desktop "stage/${PKG_DIR}/atk-hub-rs.desktop"
           sh installer/linux/generate-udev-rules.sh > "stage/${PKG_DIR}/70-atk-hub-rs.rules"
-          install -Dm644 assets/source-sans-license.txt "stage/${PKG_DIR}/SourceSans3-LICENSE.txt"
+          install -Dm644 LICENSE "stage/${PKG_DIR}/LICENSE"
+          install -Dm644 LICENSE-APACHE "stage/${PKG_DIR}/LICENSE-APACHE"
           cat > "stage/${PKG_DIR}/README.txt" <<EOF
           ATK Hub Rust ${VERSION} (Linux x86_64)
 
-          1. Запустите ./atk-hub-rs (Wayland или X11 с OpenGL).
+          1. Запустите ./atk-hub-rs (Wayland или X11 с Vulkan или OpenGL).
           2. Если устройство HID не открывается, установите udev-правила:
              sudo install -m 0644 70-atk-hub-rs.rules /etc/udev/rules.d/70-atk-hub-rs.rules
              sudo udevadm control --reload-rules
              Переподключите устройство.
-          3. Для файловых диалогов нужен xdg-desktop-portal или zenity,
-             для системного звука — pactl.
+          3. Для звука нужен wpctl или pactl. Для загрузки прошивок нужен curl.
           EOF
           tar -C stage -czf "dist-linux/${PKG_DIR}.tar.gz" "${PKG_DIR}"
 
@@ -89,8 +90,11 @@ jobs:
             pkgconf \
             systemd-libs \
             wayland \
-            libxkbcommon \
-            libglvnd \
+            gtk3 \
+            libxkbcommon libxkbcommon-x11 libx11 libxcb libxi libxrandr libxcursor \
+            vulkan-icd-loader \
+            fontconfig \
+            libarchive \
             gawk \
             git
 
@@ -107,15 +111,63 @@ jobs:
           mkdir -p dist-arch
           cp /tmp/build/dist/*.pkg.tar.zst dist-arch/
 
+      - name: Validate Arch package contents
+        run: |
+          mkdir -p package-check
+          bsdtar -xf dist-arch/*.pkg.tar.zst -C package-check
+          sh installer/linux/validate-package.sh package-check
+
       - name: Upload Arch package artifact
         uses: actions/upload-artifact@v4
         with:
           name: arch-package
           path: dist-arch/*.pkg.tar.zst
 
+  build-deb-package:
+    name: Build Debian package
+    runs-on: ubuntu-latest
+    container: rust:bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          apt-get install -y libgtk-3-dev pkg-config libudev-dev libwayland-dev libxkbcommon-x11-dev libvulkan1 fontconfig
+      - run: cargo build --release --locked
+      - run: sh installer/linux/build-deb.sh
+      - name: Validate Debian package contents
+        run: |
+          dpkg-deb -x dist/*.deb package-check
+          sh installer/linux/validate-package.sh package-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-package
+          path: dist/*.deb
+
+  build-rpm-package:
+    name: Build Fedora RPM
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install Fedora build dependencies
+        run: |
+          dnf install -y gtk3-devel git gcc gcc-c++ rust cargo pkgconf-pkg-config systemd-devel wayland-devel libxkbcommon-devel libX11-devel libXi-devel libXcursor-devel libXrandr-devel vulkan-loader-devel fontconfig rpm-build cpio diffutils
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - run: sh installer/linux/build-rpm.sh
+      - name: Validate RPM package contents
+        run: |
+          mkdir -p package-check
+          rpm2cpio dist/*.rpm | (cd package-check && cpio -id)
+          sh installer/linux/validate-package.sh package-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-rpm
+          path: dist/*.rpm
+
   publish-release:
     name: Publish Linux assets to GitHub Release
-    needs: [build-linux-tarball, build-arch-package]
+    needs: [build-linux-tarball, build-arch-package, build-deb-package, build-rpm-package]
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     permissions:
@@ -154,6 +206,9 @@ jobs:
           \`\`\`sh
           sudo pacman -U atk-hub-rs-*-x86_64.pkg.tar.zst
           \`\`\`
+
+          ### Debian / Ubuntu и Fedora
+          Установите пакет командой sudo apt install ./atk-hub-rs_*.deb или sudo dnf install ./atk-hub-rs-*.rpm.
 
           ### Универсальный архив Linux x86_64
           Распакуйте \`ATK-Hub-Rust-*-linux-x86_64.tar.gz\`, при необходимости установите правила \`70-atk-hub-rs.rules\` в \`/etc/udev/rules.d/\` и запустите \`./atk-hub-rs\`.

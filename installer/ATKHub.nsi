@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 
 !define APP "ATK Hub Rust"
 !define EXE "atk-hub-rs.exe"
-!define VERSION "0.6.0"
+!define VERSION "0.6.1"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ATKHubRust"
 
 Name "${APP}"
@@ -42,12 +42,14 @@ Section "ATK Hub Rust"
   SetOutPath "$INSTDIR"
   ClearErrors
   ${If} ${IsNativeAMD64}
-    File /oname=${EXE} "..\target\x86_64-pc-windows-gnu\release\${EXE}"
+    File /oname=${EXE} "..\target\x86_64-pc-windows-msvc\release\${EXE}"
   ${Else}
-    File /oname=${EXE} "..\target\x86-build\i686-pc-windows-gnu\release\${EXE}"
+    File /oname=${EXE} "..\target\i686-pc-windows-msvc\release\${EXE}"
   ${EndIf}
   IfErrors failed
-  File /oname=SourceSans3-LICENSE.txt "..\assets\source-sans-license.txt"
+  File /oname=LICENSE "..\LICENSE"
+  IfErrors failed
+  File /oname=LICENSE-APACHE "..\LICENSE-APACHE"
   IfErrors failed
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   IfErrors failed
@@ -76,7 +78,8 @@ Section "Uninstall"
   ClearErrors
   Delete "$INSTDIR\${EXE}"
   IfErrors busy
-  Delete "$INSTDIR\SourceSans3-LICENSE.txt"
+  Delete "$INSTDIR\LICENSE"
+  Delete "$INSTDIR\LICENSE-APACHE"
   Delete "$SMPROGRAMS\${APP}.lnk"
   DeleteRegKey HKCU "${KEY}"
   Delete "$INSTDIR\Uninstall.exe"

@@ -1,6 +1,13 @@
 post_install() {
     udevadm control --reload-rules || true
-    printf '%s\n' 'Переподключите устройство ATK/VXE, чтобы применить права доступа.'
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}" in
+        ru|ru[_-]*|ru.*|ru@*)
+        printf '%s\n' 'Переподключите устройство ATK/VXE, чтобы применить права доступа.'
+            ;;
+        *)
+            printf '%s\n' 'Reconnect your ATK/VXE device to apply the new permissions.'
+            ;;
+    esac
 }
 
 post_upgrade() {
