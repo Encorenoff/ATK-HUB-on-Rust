@@ -96,6 +96,8 @@ pub struct Tools {
     notice: Option<Result<()>>,
     catalog: Vec<firmware::Release>,
     search: String,
+    checking: bool,
+    catalog_error: Option<String>,
     firmware_path: String,
     image_path: String,
     vxe_images: [String; 3],
@@ -160,6 +162,12 @@ impl Tools {
     }
 
     fn send(&mut self, request: Request, requests: &Sender<Request>) {
+        if matches!(request, Request::Catalog) {
+            self.checking = requests.send(request).is_ok();
+            self.catalog_error =
+                (!self.checking).then(|| tr!("Фоновый обработчик недоступен").into());
+            return;
+        }
         self.notice = None;
         let hardware_writing = matches!(
             request,
@@ -209,7 +217,11 @@ impl Tools {
                     }
                 }))
             }
-            Event::Catalog(result) => self.notice = Some(result.map(|list| self.catalog = list)),
+            Event::Catalog(result) => {
+                self.checking = false;
+                self.catalog_error = result.map(|list| self.catalog = list).err();
+                return;
+            }
             Event::Download(result) => {
                 self.notice = Some(result.map(|path| {
                     self.firmware_path = path.display().to_string();
@@ -654,6 +666,38 @@ impl Tools {
         })
     }
 
+    pub fn updates(&mut self, ui: &mut Ui, name: &str, current: &str, requests: &Sender<Request>) {
+        if self.catalog.is_empty() && !self.checking && self.catalog_error.is_none() {
+            self.send(Request::Catalog, requests);
+        }
+        let key = firmware::model_key(name);
+        let status = if self.checking {
+            tr!("Проверка обновлений…").into()
+        } else if self.catalog_error.is_some() {
+            tr!("Каталог недоступен").into()
+        } else if let Some((release, newer)) = firmware::latest(&self.catalog, name, current) {
+            let version = &release.version;
+            if newer {
+                tr_format!(
+                    "В каталоге есть версия {version}",
+                    "Newer version in catalog: {version}"
+                )
+            } else {
+                tr!("Новых версий нет").into()
+            }
+        } else {
+            tr!("Нет точного совпадения в каталоге").into()
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(status).size(13.0).color(TEXT_SECONDARY));
+            if ui.link(tr!("Прошивки")).clicked() {
+                self.search = key;
+                self.open(Page::Settings, requests);
+                self.settings_tab = SettingsTab::Firmware;
+            }
+        });
+    }
+
     fn firmware(&mut self, ui: &mut Ui, selected: Option<&Device>) -> Option<Request> {
         let catalog_request = card(ui, |ui| {
             let mut request = None;
@@ -664,18 +708,32 @@ impl Tools {
                 } else {
                     tr!("Обновить каталог")
                 };
-                if theme::action_compact(ui, label, None, false, true).clicked() {
+                if theme::action_compact(ui, label, None, false, !self.checking).clicked() {
                     request = Some(Request::Catalog);
+                }
+                if self.checking {
+                    ui.spinner();
                 }
                 ui.hyperlink_to(tr!("Сайт ATK"), "https://desktop.atkgear.com/home");
             });
+            if let Some(error) = &self.catalog_error {
+                ui.colored_label(ERROR, error);
+            }
+            if let Some(device) = selected
+                && !crate::firmware_bitmouse::supported(device)
+            {
+                ui.label(
+                    RichText::new(tr!("Для этого устройства доступно только скачивание."))
+                        .color(TEXT_SECONDARY),
+                );
+            }
             if !self.catalog.is_empty() {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.search)
                         .desired_width(f32::INFINITY)
                         .hint_text(tr!("Поиск по модели или версии")),
                 );
-                let query = self.search.to_lowercase().replace(' ', "");
+                let query = firmware::model_key(&self.search).to_lowercase();
                 egui::ScrollArea::vertical()
                     .id_salt("releases")
                     .max_height(180.0)
@@ -695,7 +753,13 @@ impl Tools {
                             ui.horizontal(|ui| {
                                 let ext = release.extension;
                                 theme::badge(ui, &ext.to_uppercase(), TEXT_SECONDARY, INSET, None);
-                                let file = release.url.rsplit('/').next().unwrap_or_default();
+                                let file = release
+                                    .url
+                                    .rsplit('/')
+                                    .next()
+                                    .unwrap_or_default()
+                                    .replace("%20", " ")
+                                    .replace("%2B", "+");
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {

@@ -47,12 +47,91 @@ const CATALOG: &str = "https://bpcdn.atkgear.com/device/download/verb/firmware.j
 #[derive(Debug)]
 pub struct Release {
     pub label: String,
+    pub model: String,
+    pub version: String,
     pub url: String,
     pub extension: &'static str,
 }
 
 pub fn catalog() -> Result<Vec<Release>> {
     parse_catalog(&download(CATALOG)?)
+}
+
+pub fn model_key(name: &str) -> String {
+    let name = name.trim();
+    let name = name
+        .get(..4)
+        .filter(|p| p.eq_ignore_ascii_case("ATK ") || p.eq_ignore_ascii_case("VXE "))
+        .map_or(name, |_| &name[4..]);
+    name.to_ascii_lowercase().replace(' ', "")
+}
+
+fn version_parts(value: &str) -> Option<Vec<u32>> {
+    let mut parts = value
+        .trim()
+        .trim_start_matches(['V', 'v'])
+        .split('.')
+        .map(str::parse)
+        .collect::<std::result::Result<Vec<u32>, _>>()
+        .ok()?;
+    if parts.len() < 2 {
+        return None;
+    }
+    while parts.last() == Some(&0) {
+        parts.pop();
+    }
+    Some(parts)
+}
+
+pub fn latest<'a>(list: &'a [Release], name: &str, current: &str) -> Option<(&'a Release, bool)> {
+    let key = model_key(name);
+    let installed = version_parts(current)?;
+    let (version, release) = list
+        .iter()
+        .filter(|r| r.model == key && !key.is_empty())
+        .filter_map(|r| Some((version_parts(&r.version)?, r)))
+        .max_by(|a, b| a.0.cmp(&b.0))?;
+    Some((release, version > installed))
+}
+
+fn localized_title(raw: &str) -> String {
+    let mut title = raw.to_owned();
+    for (cn, ru, en) in [
+        ("版本固件回退工具", "откат", "rollback"),
+        (
+            "先锋版轴体固件",
+            "переключатели Pioneer",
+            "Pioneer switches",
+        ),
+        ("超长续航固件", "энергосбережение", "extended battery life"),
+        ("专用固件", "спецверсия", "special edition"),
+        ("无灯款", "без подсветки", "unlit"),
+        ("带灯款", "с подсветкой", "lit"),
+        ("有灯款", "с подсветкой", "lit"),
+        ("利维坦联名", "Leviathan", "Leviathan"),
+        ("战斧手柄", "геймпад Tomahawk", "Tomahawk controller"),
+        ("接收器", "приёмник", "receiver"),
+        ("鼠标", "мышь", "mouse"),
+        ("键盘", "клавиатура", "keyboard"),
+        ("三模", "три режима", "tri-mode"),
+        ("退回", "откат", "rollback"),
+        ("大师版", "Master", "Master"),
+        ("竞技版", "Competition", "Competition"),
+        ("探索版", "Explorer", "Explorer"),
+        ("标准版", "Standard", "Standard"),
+        ("鸭嘴兽", "Platypus", "Platypus"),
+        ("烈空", "Blazing Sky", "Blazing Sky"),
+        ("蜻蜓", "Dragonfly", "Dragonfly"),
+        ("系列", "", ""),
+        ("固件", "", ""),
+        ("版", "", ""),
+    ] {
+        if title.contains(cn) {
+            let word = if crate::locale::russian() { ru } else { en };
+            title = title.replace(cn, &format!(" {word} "));
+        }
+    }
+    title.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn parse_catalog(data: &[u8]) -> Result<Vec<Release>> {
@@ -86,17 +165,33 @@ fn parse_catalog(data: &[u8]) -> Result<Vec<Release>> {
             }) else {
                 continue;
             };
-            let mut label = model.title.trim().to_owned();
-            if !entry.title.trim().eq_ignore_ascii_case(&label) {
+            let group = localized_title(&model.title);
+            let title = localized_title(&entry.title);
+            let mut label = group.clone();
+            if model_key(&title) != model_key(&group) {
                 label.push_str(" · ");
-                label.push_str(entry.title.trim());
+                label.push_str(&title);
             }
-            if !entry.version.trim().is_empty() {
+            let version = localized_title(&entry.version);
+            if !version.is_empty() {
                 label.push_str("  v");
-                label.push_str(entry.version.trim());
+                label.push_str(&version);
             }
+            let model = if model.title.contains("超长续航")
+                || entry.title.contains("退回")
+                || entry.title.contains("回退")
+                || entry.title.contains("接收器")
+                || model.title.contains("接收器")
+                || model.title.contains(" NK") && !entry.title.contains("NK")
+            {
+                String::new()
+            } else {
+                model_key(&title)
+            };
             releases.push(Release {
                 label,
+                model,
+                version,
                 url,
                 extension,
             });
@@ -117,6 +212,11 @@ fn catalog_filters_hosts_and_preserves_versions() {
     )
     .unwrap();
     assert_eq!(list.len(), 1);
+    assert!(latest(&list, "ATK A87", "1.9").unwrap().1);
+    assert!(!latest(&list, "A87", "1.19.0").unwrap().1);
+    assert!(latest(&list, "A87PRO", "1.1").is_none());
+    assert_ne!(model_key("VXE R1 SE+"), model_key("R1 SE"));
+    assert!(localized_title("三模键盘固件").is_ascii() || crate::locale::russian());
     assert_eq!(list[0].url, "https://cdn.atk.pro/A%2087.hex");
     assert_eq!(list[0].label, "A87  v1.19");
 }

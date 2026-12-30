@@ -244,7 +244,15 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                 }
                 Ok(Request::Audio(product, command)) => Event::Audio(audio::run(product, command)),
                 Ok(Request::Mixer(change)) => Event::Mixer(audio::mixer(change)),
-                Ok(Request::Catalog) => Event::Catalog(firmware::catalog()),
+                Ok(Request::Catalog) => {
+                    let updates = updates.clone();
+                    let ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let _ = updates.send(Event::Catalog(firmware::catalog()));
+                        ctx.request_repaint();
+                    });
+                    continue;
+                }
                 Ok(Request::Download(url, path)) => {
                     Event::Download(firmware::save(&url, &path).map(|()| path))
                 }

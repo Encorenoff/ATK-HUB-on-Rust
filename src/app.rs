@@ -684,6 +684,24 @@ impl eframe::App for App {
                             let view = self.views.entry(device.path.clone()).or_default();
                             ui.push_id(&device.path, |ui| {
                                 action = device_page(ui, device, view, &mut self.photos);
+                                if view.tab == Tab::Overview
+                                    && matches!(device.kind, Kind::Keyboard | Kind::Mouse)
+                                    && let Some(Ok(snapshot)) = &view.snapshot
+                                {
+                                    let name = if device.kind == Kind::Mouse {
+                                        view.mouse_model()
+                                            .map(crate::devices::Brand::mouse_name)
+                                            .unwrap_or_else(|| device.display_name())
+                                    } else {
+                                        device.display_name()
+                                    };
+                                    self.tools.updates(
+                                        ui,
+                                        &name,
+                                        snapshot.firmware.as_deref().unwrap_or_default(),
+                                        &self.requests,
+                                    );
+                                }
                             });
                         } else {
                             empty_page(ui, self.initialized, self.scan_error.is_some());
