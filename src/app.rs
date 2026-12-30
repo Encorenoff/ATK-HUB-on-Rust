@@ -574,7 +574,7 @@ impl eframe::App for App {
                             } else {
                                 name
                             };
-                            let photo = self.photos.device(ctx, device, model);
+                            let photo = self.photos.device(ctx, device, model, true);
                             if device_row(
                                 ui,
                                 &name,
@@ -833,7 +833,7 @@ fn device_row(
     }
     let thumb = Rect::from_center_size(
         rect.left_center() + egui::vec2(28.0, 0.0),
-        egui::vec2(40.0, 36.0),
+        egui::vec2(40.0, 40.0),
     );
     if let Some(photo) = photo {
         illustration::photo(&painter, thumb, photo);
@@ -847,7 +847,7 @@ fn device_row(
     }
 
     let label_bounds = Rect::from_min_max(
-        rect.min + egui::vec2(60.0, 10.0),
+        rect.min + egui::vec2(60.0, 12.0),
         rect.max - egui::vec2(12.0, 8.0),
     );
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(label_bounds));
@@ -1439,18 +1439,19 @@ fn device_header(ui: &mut Ui, device: &Device, view: &View) -> bool {
             Layout::top_down(Align::LEFT),
             |ui| {
                 ui.set_min_width(width - reserve);
-                ui.spacing_mut().item_spacing.y = 5.0;
+                ui.spacing_mut().item_spacing.y = 3.0;
                 ui.add(
                     egui::Label::new(theme::heading(
                         name,
-                        if width > 580.0 { 30.0 } else { 23.0 },
+                        if width > 580.0 { 28.0 } else { 22.0 },
                     ))
                     .wrap(),
                 );
                 ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().interact_size.y = 18.0;
                     ui.label(
                         RichText::new(format!(
-                            "{}   ·   USB {}",
+                            "{}  ·  USB {}",
                             device.kind.label(),
                             device.usb_id()
                         ))
@@ -1498,7 +1499,7 @@ fn device_header(ui: &mut Ui, device: &Device, view: &View) -> bool {
 
 fn device_preview(ui: &mut Ui, device: &Device, view: &View, photos: &mut device_photos::Library) {
     let mouse = view.mouse_model();
-    let primary = photos.device(ui.ctx(), device, mouse);
+    let primary = photos.device(ui.ctx(), device, mouse, false);
     let paired_name = if device.kind == Kind::Receiver {
         mouse
     } else {

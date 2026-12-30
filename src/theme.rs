@@ -693,16 +693,26 @@ pub fn segmented_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
 }
 
 pub fn tab_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
-    let font = FontId::new(14.5, semibold());
+    let font = if selected {
+        FontId::new(14.0, semibold())
+    } else {
+        FontId::proportional(14.0)
+    };
     let galley = ui
         .painter()
         .layout_no_wrap(label.into(), font.clone(), TEXT);
-    let width = galley.size().x
-        + if ui.ctx().content_rect().width() < 820.0 {
-            12.0
-        } else {
-            24.0
-        };
+    let first = (ui.next_widget_position().x - ui.max_rect().left()).abs() < 1.0;
+    let padding = if ui.ctx().content_rect().width() < 820.0 {
+        5.0
+    } else {
+        11.0
+    };
+    let width = ui
+        .painter()
+        .layout_no_wrap(label.into(), FontId::new(14.0, semibold()), TEXT)
+        .size()
+        .x
+        + if first { padding } else { padding * 2.0 };
     let response = ui.add(
         egui::Button::new(RichText::new(label).color(Color32::TRANSPARENT))
             .frame(false)
@@ -725,17 +735,22 @@ pub fn tab_button(ui: &mut Ui, selected: bool, label: &str) -> Response {
                 CONTROL.gamma_multiply(0.55),
             );
         }
+        let x = if first {
+            rect.left()
+        } else {
+            rect.center().x - galley.size().x * 0.5
+        };
         ui.painter().text(
-            rect.center() - egui::vec2(0.0, 1.0),
-            Align2::CENTER_CENTER,
+            egui::pos2(x, rect.center().y - 1.0),
+            Align2::LEFT_CENTER,
             label,
             font,
             ink,
         );
         if selected {
-            let line = Rect::from_min_max(
-                egui::pos2(rect.left() + 6.0, rect.bottom() - 3.0),
-                egui::pos2(rect.right() - 6.0, rect.bottom()),
+            let line = Rect::from_min_size(
+                egui::pos2(x, rect.bottom() - 3.0),
+                egui::vec2(galley.size().x, 3.0),
             );
             ui.painter().rect_filled(line, 1, ACCENT);
         }

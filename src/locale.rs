@@ -16,6 +16,7 @@ pub fn russian() -> bool {
 // Literal matching lets the compiler flag untranslated labels.
 #[rustfmt::skip]
 macro_rules! english {
+    ("Сбросить") => { "Clear" };
     ("Для этого устройства доступно только скачивание.") => { "Downloads only for this device." };
     ("Нет точного совпадения в каталоге") => { "No exact catalog match" };
     ("Новых версий нет") => { "No newer versions found" };

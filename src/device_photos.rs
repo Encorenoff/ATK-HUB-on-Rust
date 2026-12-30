@@ -69,7 +69,7 @@ fn mouse_asset(name: &str) -> Option<&'static Asset> {
 
 #[derive(Default)]
 pub struct Library {
-    textures: HashMap<&'static str, Option<TextureHandle>>,
+    textures: HashMap<(&'static str, u32), Option<TextureHandle>>,
 }
 
 impl Library {
@@ -78,6 +78,7 @@ impl Library {
         ctx: &egui::Context,
         device: &Device,
         mouse_model: Option<&str>,
+        thumbnail: bool,
     ) -> Option<TextureHandle> {
         let known = if device.kind == Kind::Mouse {
             mouse_model.and_then(|model| {
@@ -89,21 +90,42 @@ impl Library {
         self.texture(
             ctx,
             known.or_else(|| asset(device.id(), device.kind, &device.name))?,
+            if thumbnail {
+                (40.0 * ctx.pixels_per_point()).round() as u32
+            } else {
+                0
+            },
         )
     }
 
     pub fn mouse(&mut self, ctx: &egui::Context, name: &str) -> Option<TextureHandle> {
-        self.texture(ctx, mouse_asset(name)?)
+        self.texture(ctx, mouse_asset(name)?, 0)
     }
 
-    fn texture(&mut self, ctx: &egui::Context, asset: &'static Asset) -> Option<TextureHandle> {
+    fn texture(
+        &mut self,
+        ctx: &egui::Context,
+        asset: &'static Asset,
+        size: u32,
+    ) -> Option<TextureHandle> {
         self.textures
-            .entry(asset.file)
+            .entry((asset.file, size))
             .or_insert_with(|| {
                 let bytes = embedded_photo(asset.file)?;
                 let image = image::load_from_memory_with_format(bytes, image::ImageFormat::WebP)
                     .ok()?
                     .to_rgba8();
+                let image = if size > 0 {
+                    let scale = size as f32 / image.width().max(image.height()) as f32;
+                    image::imageops::resize(
+                        &image,
+                        (image.width() as f32 * scale).round().max(1.0) as u32,
+                        (image.height() as f32 * scale).round().max(1.0) as u32,
+                        image::imageops::FilterType::Lanczos3,
+                    )
+                } else {
+                    image
+                };
                 let pixels = ColorImage::from_rgba_unmultiplied(
                     [image.width() as usize, image.height() as usize],
                     image.as_raw(),

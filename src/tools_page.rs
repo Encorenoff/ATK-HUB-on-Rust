@@ -670,7 +670,6 @@ impl Tools {
         if self.catalog.is_empty() && !self.checking && self.catalog_error.is_none() {
             self.send(Request::Catalog, requests);
         }
-        let key = firmware::model_key(name);
         let status = if self.checking {
             tr!("Проверка обновлений…").into()
         } else if self.catalog_error.is_some() {
@@ -691,7 +690,7 @@ impl Tools {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(status).size(13.0).color(TEXT_SECONDARY));
             if ui.link(tr!("Прошивки")).clicked() {
-                self.search = key;
+                self.search = name.to_owned();
                 self.open(Page::Settings, requests);
                 self.settings_tab = SettingsTab::Firmware;
             }
@@ -728,11 +727,20 @@ impl Tools {
                 );
             }
             if !self.catalog.is_empty() {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.search)
-                        .desired_width(f32::INFINITY)
-                        .hint_text(tr!("Поиск по модели или версии")),
-                );
+                ui.horizontal(|ui| {
+                    let width = (ui.available_width() - 100.0).max(100.0);
+                    ui.add_sized(
+                        [width, 32.0],
+                        egui::TextEdit::singleline(&mut self.search)
+                            .hint_text(tr!("Поиск по модели или версии")),
+                    );
+                    if ui
+                        .add_enabled(!self.search.is_empty(), egui::Button::new(tr!("Сбросить")))
+                        .clicked()
+                    {
+                        self.search.clear();
+                    }
+                });
                 let query = firmware::model_key(&self.search).to_lowercase();
                 egui::ScrollArea::vertical()
                     .id_salt("releases")
@@ -1342,7 +1350,7 @@ impl Tools {
         device_picker(ui, "headset", &choices, &mut self.headset_product);
         let product = self.headset_product?;
         if let Some(device) = choices.iter().find(|device| device.product == product)
-            && let Some(photo) = photos.device(ui.ctx(), device, None)
+            && let Some(photo) = photos.device(ui.ctx(), device, None, false)
         {
             ui.add_space(4.0);
             let (rect, _) = ui.allocate_exact_size(
