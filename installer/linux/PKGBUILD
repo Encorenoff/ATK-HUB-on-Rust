@@ -1,6 +1,6 @@
 pkgname=atk-hub-rs
 pkgver=0.6.1
-pkgrel=2
+pkgrel=3
 pkgdesc='ATK and VXE peripheral configuration utility'
 arch=('x86_64')
 options=('!lto' '!debug')
