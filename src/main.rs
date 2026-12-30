@@ -17,6 +17,7 @@ mod evision;
 mod evision_v2;
 mod firmware;
 mod firmware_bitmouse;
+mod firmware_compx;
 mod game;
 mod hid_reports;
 mod holtek;

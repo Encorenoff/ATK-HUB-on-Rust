@@ -12,3 +12,5 @@ LC_ALL=C awk -F '\t' '
         }
     }
 ' "$catalog"
+# VXE R1 SE / SE+ USB bootloader
+echo 'SUBSYSTEM=="hidraw", KERNELS=="0003:3554:F406.*", TAG+="uaccess"'

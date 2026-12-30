@@ -16,6 +16,15 @@ pub fn russian() -> bool {
 // Literal matching lets the compiler flag untranslated labels.
 #[rustfmt::skip]
 macro_rules! english {
+    ("Экспериментальная запись COMPX. Не отключайте кабель. Откат и повторная запись заблокированы.") => { "Experimental COMPX flashing. Keep the cable connected. Downgrades and reinstalls are blocked." };
+    ("Мышь не подтвердила версию 3.14 после передачи") => { "Mouse did not confirm version 3.14 after transfer" };
+    ("Загрузчик COMPX не найден") => { "COMPX bootloader not found" };
+    ("Подключите одну мышь R1 SE или SE+ по кабелю") => { "Connect one R1 SE or SE+ by cable" };
+    ("Нет подтверждения от загрузчика COMPX") => { "No acknowledgment from COMPX bootloader" };
+    ("Загрузчик COMPX сообщил об ошибке") => { "COMPX bootloader reported an error" };
+    ("Обнаружено несколько загрузчиков COMPX") => { "Multiple COMPX bootloaders detected" };
+    ("Запись 3.14 разрешена только при подтверждённой более старой версии") => { "Version 3.14 requires a confirmed older version" };
+    ("Модель мыши не соответствует файлу") => { "Mouse model does not match the file" };
     ("Некорректная длина файла RS7") => { "Invalid RS7 file length" };
     ("Проверена только длина данных. Запись недоступна.") => { "Only the payload length was checked. Flashing is unavailable." };
     ("Некорректный Intel HEX. Проверьте адреса и контрольные суммы.") => { "Invalid Intel HEX. Check addresses and checksums." };
@@ -541,7 +550,7 @@ macro_rules! english {
     ("Сохранить копию") => { "Save backup" };
     ("Открыть последнюю копию") => { "Open latest backup" };
     ("Обновление прошивки") => { "Firmware update" };
-    ("Запись доступна для проводных мышей BitMouse с совместимым пакетом FWATKPAK. Для остальных форматов используйте центр ATK.") => { "Flashing requires a wired BitMouse mouse and a compatible FWATKPAK package. Use the ATK update center for other formats." };
+    ("Запись по кабелю доступна для BitMouse (FWATKPAK) и проверенных пакетов VXE R1 SE и SE+ версии 3.14.") => { "Wired flashing supports BitMouse (FWATKPAK) and verified VXE R1 SE and SE+ 3.14 packages." };
     ("Открыть официальный центр обновления") => { "Open official update center" };
     ("Файл или прямая HTTPS-ссылка ATK/VXE") => { "File or direct ATK/VXE HTTPS link" };
     ("Образ") => { "Image" };

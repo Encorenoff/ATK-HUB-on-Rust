@@ -13,4 +13,4 @@ expected=$(mktemp)
 trap 'rm -f "$expected"' EXIT
 sh installer/linux/generate-udev-rules.sh > "$expected"
 cmp "$expected" "$root/usr/lib/udev/rules.d/70-atk-hub-rs.rules"
-awk 'NR > 1 && $0 !~ /^SUBSYSTEM=="hidraw", KERNELS=="000\[35\]:[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]:[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]\.\*", TAG\+="uaccess"$/ {exit 1} END {if (NR < 2) exit 1}' "$expected"
+awk 'NR > 1 && $0 != "SUBSYSTEM==\"hidraw\", KERNELS==\"0003:3554:F406.*\", TAG+=\"uaccess\"" && $0 !~ /^SUBSYSTEM=="hidraw", KERNELS=="000\[35\]:[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]:[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]\.\*", TAG\+="uaccess"$/ {exit 1} END {if (NR < 2) exit 1}' "$expected"

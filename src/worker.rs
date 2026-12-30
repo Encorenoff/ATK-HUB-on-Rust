@@ -30,7 +30,7 @@ pub enum Request {
     Mixer(Option<(audio::Endpoint, audio::Level, audio::Level)>),
     Catalog,
     Download(String, PathBuf),
-    Firmware(PathBuf),
+    Firmware(PathBuf, Option<Device>),
     Flash(Device, PathBuf, [u8; 32]),
     #[cfg(windows)]
     Thx(u16, thx::Command),
@@ -256,17 +256,19 @@ pub fn start(ctx: Context) -> (Sender<Request>, Receiver<Event>) {
                 Ok(Request::Download(url, path)) => {
                     Event::Download(firmware::save(&url, &path).map(|()| path))
                 }
-                Ok(Request::Firmware(path)) => Event::Firmware(firmware::inspect(&path)),
+                Ok(Request::Firmware(path, device)) => {
+                    Event::Firmware(firmware::inspect(&path, device.as_ref()))
+                }
                 Ok(Request::Flash(device, path, fingerprint)) => {
                     journal.record("firmware.write", &format!("started {}", device.id()));
-                    Event::Flashed(firmware_bitmouse::write(
-                        &device,
-                        &path,
-                        fingerprint,
-                        |progress| {
-                            let _ = send(Event::FirmwareProgress(progress));
-                        },
-                    ))
+                    let write = if crate::firmware_compx::supported(&device) {
+                        crate::firmware_compx::write
+                    } else {
+                        firmware_bitmouse::write
+                    };
+                    Event::Flashed(write(&device, &path, fingerprint, |progress| {
+                        let _ = send(Event::FirmwareProgress(progress));
+                    }))
                 }
                 #[cfg(windows)]
                 Ok(Request::Thx(product, command)) => {

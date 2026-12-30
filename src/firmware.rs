@@ -307,7 +307,7 @@ pub enum Inspection {
     IntelHex { size: usize, first: u32, last: u32 },
 }
 
-pub fn inspect(path: &Path) -> Result<Inspection> {
+pub fn inspect(path: &Path, selected: Option<&Device>) -> Result<Inspection> {
     let bytes = load(path)?;
     if bytes.starts_with(b":") {
         return intel_hex(&bytes);
@@ -315,7 +315,19 @@ pub fn inspect(path: &Path) -> Result<Inspection> {
     if let [0x37, 0x3b, 0x10, 0x44 | 0x02, 0x37, 0x3b, 0x20, 0x02, ..] = bytes.as_slice() {
         return rs7(&bytes);
     }
-    package(&bytes).map(Inspection::Package)
+    let mut image = package(&bytes)?;
+    if let Some((name, hash)) = crate::firmware_compx::identify(&bytes) {
+        image.name = format!("{name} · 3.14");
+        image.integrity = true;
+        image.model_id = None;
+        if let Some(device) = selected {
+            match crate::firmware_compx::preflight(device, name) {
+                Ok(_) => image.writable = Some(hash),
+                Err(reason) => image.name.push_str(&format!(" — {reason}")),
+            }
+        }
+    }
+    Ok(Inspection::Package(image))
 }
 
 // Observed in the six RS7 RGB images. The four trailer bytes are unverified.

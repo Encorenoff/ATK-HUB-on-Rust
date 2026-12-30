@@ -720,6 +720,7 @@ impl Tools {
             }
             if let Some(device) = selected
                 && !crate::firmware_bitmouse::supported(device)
+                && !crate::firmware_compx::supported(device)
             {
                 ui.label(
                     RichText::new(tr!("Для этого устройства доступно только скачивание."))
@@ -812,7 +813,7 @@ impl Tools {
         card(ui, |ui| {
             ui.label(theme::heading(tr!("Обновление прошивки"), 19.0));
             ui.label(
-                RichText::new(tr!("Запись доступна для проводных мышей BitMouse с совместимым пакетом FWATKPAK. Для остальных форматов используйте центр ATK."))
+                RichText::new(tr!("Запись по кабелю доступна для BitMouse (FWATKPAK) и проверенных пакетов VXE R1 SE и SE+ версии 3.14."))
                     .size(13.0)
                     .color(TEXT_SECONDARY),
             );
@@ -842,7 +843,8 @@ impl Tools {
             .clicked()
             .then(|| {
                 self.firmware = None;
-                Request::Firmware(file_path(&self.firmware_path))
+                self.firmware_confirmed = false;
+                Request::Firmware(file_path(&self.firmware_path), selected.cloned())
             });
             if let Some(firmware::Inspection::Rs7 { product, size }) = &self.firmware {
                 theme::divider(ui);
@@ -931,9 +933,13 @@ impl Tools {
                     }
                     if let Some(fingerprint) = package.writable
                         && package.matches(device)
-                        && crate::firmware_bitmouse::supported(device)
+                        && (crate::firmware_bitmouse::supported(device)
+                            || crate::firmware_compx::supported(device))
                     {
                         ui.add_space(6.0);
+                        if crate::firmware_compx::supported(device) {
+                            ui.colored_label(theme::WARN,tr!("Экспериментальная запись COMPX. Не отключайте кабель. Откат и повторная запись заблокированы."));
+                        }
                         theme::toggle(
                             ui,
                             &mut self.firmware_confirmed,
