@@ -103,7 +103,7 @@ pub struct Tools {
     vxe_images: [String; 3],
     vxe_confirmed: bool,
     vxe_complete: bool,
-    firmware: Option<firmware::Package>,
+    firmware: Option<firmware::Inspection>,
     firmware_confirmed: bool,
     hardware_writing: bool,
     firmware_message: Option<String>,
@@ -844,7 +844,16 @@ impl Tools {
                 self.firmware = None;
                 Request::Firmware(file_path(&self.firmware_path))
             });
-            if let Some(package) = &self.firmware {
+            if let Some(firmware::Inspection::IntelHex { size, first, last }) = &self.firmware {
+                theme::divider(ui);
+                ui.label(theme::heading("Intel HEX", 17.0));
+                ui.label(tr_format!(
+                    "Данные {size} байт · адреса 0x{first:08X}–0x{last:08X}",
+                    "Data {size} bytes · addresses 0x{first:08X}–0x{last:08X}"
+                ));
+                ui.label(tr!("Контрольные суммы строк совпадают. Модель по файлу определить нельзя. Запись недоступна."));
+            }
+            if let Some(firmware::Inspection::Package(package)) = &self.firmware {
                 theme::divider(ui);
                 if !package.name.is_empty() {
                     ui.label(theme::heading(&package.name, 17.0));

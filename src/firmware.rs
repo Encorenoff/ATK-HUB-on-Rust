@@ -300,15 +300,105 @@ pub(crate) fn load(path: &Path) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub fn inspect(path: &Path) -> Result<Package> {
+#[derive(Debug)]
+pub enum Inspection {
+    Package(Package),
+    IntelHex { size: usize, first: u32, last: u32 },
+}
+
+pub fn inspect(path: &Path) -> Result<Inspection> {
     let bytes = load(path)?;
+    if bytes.starts_with(b":") {
+        return intel_hex(&bytes);
+    }
+    package(&bytes).map(Inspection::Package)
+}
+
+// ATK A87/A98 exports use linear addresses. HEX provides no device identity.
+fn intel_hex(bytes: &[u8]) -> Result<Inspection> {
+    let invalid = tr!("Некорректный Intel HEX. Проверьте адреса и контрольные суммы.");
+    let text = std::str::from_utf8(bytes).map_err(|_| invalid)?;
+    let mut base = 0u32;
+    let mut ranges = Vec::new();
+    let mut eof = false;
+    let mut size = 0;
+    for line in text.lines() {
+        let hex = line.strip_prefix(':').ok_or(invalid)?;
+        if eof
+            || !hex.is_ascii()
+            || !(10..=520).contains(&hex.len())
+            || !hex.len().is_multiple_of(2)
+        {
+            return Err(invalid.into());
+        }
+        let mut record = [0u8; 260];
+        let row = &mut record[..hex.len() / 2];
+        for (i, b) in row.iter_mut().enumerate() {
+            let pair = &hex[2 * i..2 * i + 2];
+            if !pair.bytes().all(|c| c.is_ascii_hexdigit()) {
+                return Err(invalid.into());
+            }
+            *b = u8::from_str_radix(pair, 16).map_err(|_| invalid)?;
+        }
+        let count = row[0] as usize;
+        if count + 5 != row.len() || row.iter().copied().fold(0u8, u8::wrapping_add) != 0 {
+            return Err(invalid.into());
+        }
+        let offset = u16::from_be_bytes([row[1], row[2]]);
+        match (row[3], count, offset) {
+            (0, 1.., _) => {
+                let start = base + u32::from(offset);
+                let end = start.checked_add(count as u32 - 1).ok_or(invalid)?;
+                ranges.push((start, end));
+                size += count;
+            }
+            (1, 0, 0) => eof = true,
+            (4, 2, 0) => base = u32::from_be_bytes([row[4], row[5], 0, 0]),
+            (5, 4, 0) => (),
+            _ => return Err(invalid.into()),
+        }
+    }
+    ranges.sort_unstable();
+    if !eof || ranges.is_empty() || ranges.windows(2).any(|w| w[0].1 >= w[1].0) {
+        return Err(invalid.into());
+    }
+    Ok(Inspection::IntelHex {
+        size,
+        first: ranges[0].0,
+        last: ranges[ranges.len() - 1].1,
+    })
+}
+
+#[test]
+fn hex_checks_ranges_checksum_and_end_record() {
+    let data = ":020000040001F9\n:020010001234A8\n";
+    let valid = format!("{data}:00000001FF\n");
+    assert!(matches!(
+        intel_hex(valid.as_bytes()),
+        Ok(Inspection::IntelHex {
+            size: 2,
+            first: 0x10010,
+            last: 0x10011
+        })
+    ));
+    for broken in [
+        data.to_owned(),
+        valid.replace("A8", "A9"),
+        format!("{data}{valid}"),
+        format!("{valid}{data}"),
+    ] {
+        assert!(intel_hex(broken.as_bytes()).is_err());
+    }
+}
+
+fn package(bytes: &[u8]) -> Result<Package> {
     if bytes.starts_with(b"FWATKPAK") {
-        return crate::firmware_bitmouse::inspect(&bytes);
+        return crate::firmware_bitmouse::inspect(bytes);
     }
-    if bytes.len() >= 100 && word(&bytes, 0) == 0xaa55aa55 {
-        return combined(&bytes);
+    if bytes.len() >= 100 && word(bytes, 0) == 0xaa55aa55 {
+        return combined(bytes);
     }
-    let (mut package, next) = compx(&bytes)?;
+    let (mut package, next) = compx(bytes)?;
     if next != 0 {
         let (child, nested) = compx(&bytes[next..])?;
         if nested != 0 || package.normal != child.normal || package.model_id != child.model_id {

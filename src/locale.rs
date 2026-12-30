@@ -16,6 +16,8 @@ pub fn russian() -> bool {
 // Literal matching lets the compiler flag untranslated labels.
 #[rustfmt::skip]
 macro_rules! english {
+    ("Некорректный Intel HEX. Проверьте адреса и контрольные суммы.") => { "Invalid Intel HEX. Check addresses and checksums." };
+    ("Контрольные суммы строк совпадают. Модель по файлу определить нельзя. Запись недоступна.") => { "Record checksums match. The file does not identify the model. Flashing is unavailable." };
     ("Сбросить") => { "Clear" };
     ("Для этого устройства доступно только скачивание.") => { "Downloads only for this device." };
     ("Нет точного совпадения в каталоге") => { "No exact catalog match" };

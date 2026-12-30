@@ -63,7 +63,7 @@ pub enum Event {
     Mixer(audio::Mixer),
     Catalog(Result<Vec<firmware::Release>>),
     Download(Result<PathBuf>),
-    Firmware(Result<firmware::Package>),
+    Firmware(Result<firmware::Inspection>),
     FirmwareProgress(u8),
     Flashed(Result<String>),
     #[cfg(windows)]
