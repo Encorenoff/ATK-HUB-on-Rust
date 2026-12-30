@@ -16,6 +16,8 @@ pub fn russian() -> bool {
 // Literal matching lets the compiler flag untranslated labels.
 #[rustfmt::skip]
 macro_rules! english {
+    ("Некорректная длина файла RS7") => { "Invalid RS7 file length" };
+    ("Проверена только длина данных. Запись недоступна.") => { "Only the payload length was checked. Flashing is unavailable." };
     ("Некорректный Intel HEX. Проверьте адреса и контрольные суммы.") => { "Invalid Intel HEX. Check addresses and checksums." };
     ("Контрольные суммы строк совпадают. Модель по файлу определить нельзя. Запись недоступна.") => { "Record checksums match. The file does not identify the model. Flashing is unavailable." };
     ("Сбросить") => { "Clear" };

@@ -303,6 +303,7 @@ pub(crate) fn load(path: &Path) -> Result<Vec<u8>> {
 #[derive(Debug)]
 pub enum Inspection {
     Package(Package),
+    Rs7 { product: u16, size: usize },
     IntelHex { size: usize, first: u32, last: u32 },
 }
 
@@ -311,7 +312,41 @@ pub fn inspect(path: &Path) -> Result<Inspection> {
     if bytes.starts_with(b":") {
         return intel_hex(&bytes);
     }
+    if let [0x37, 0x3b, 0x10, 0x44 | 0x02, 0x37, 0x3b, 0x20, 0x02, ..] = bytes.as_slice() {
+        return rs7(&bytes);
+    }
     package(&bytes).map(Inspection::Package)
+}
+
+// Observed in the six RS7 RGB images. The four trailer bytes are unverified.
+fn rs7(bytes: &[u8]) -> Result<Inspection> {
+    let invalid = tr!("Некорректная длина файла RS7");
+    if bytes.len() <= 18 {
+        return Err(invalid.into());
+    }
+    let size = u32::from_be_bytes(bytes[10..14].try_into().unwrap()) as usize;
+    if size != bytes.len() - 18 {
+        return Err(invalid.into());
+    }
+    Ok(Inspection::Rs7 {
+        product: u16::from_be_bytes([bytes[2], bytes[3]]),
+        size,
+    })
+}
+
+#[test]
+fn rs7_rejects_truncated_payload() {
+    let mut bytes = [0u8; 22];
+    bytes[2..4].copy_from_slice(&0x1044u16.to_be_bytes());
+    bytes[13] = 4;
+    assert!(matches!(
+        rs7(&bytes),
+        Ok(Inspection::Rs7 {
+            product: 0x1044,
+            size: 4
+        })
+    ));
+    assert!(rs7(&bytes[..21]).is_err());
 }
 
 // ATK A87/A98 exports use linear addresses. HEX provides no device identity.

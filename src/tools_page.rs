@@ -844,6 +844,15 @@ impl Tools {
                 self.firmware = None;
                 Request::Firmware(file_path(&self.firmware_path))
             });
+            if let Some(firmware::Inspection::Rs7 { product, size }) = &self.firmware {
+                theme::divider(ui);
+                ui.label(theme::heading("RS7 RGB", 17.0));
+                ui.label(tr_format!(
+                    "USB 373B:{product:04X} · {size} байт",
+                    "USB 373B:{product:04X} · {size} bytes"
+                ));
+                ui.label(tr!("Проверена только длина данных. Запись недоступна."));
+            }
             if let Some(firmware::Inspection::IntelHex { size, first, last }) = &self.firmware {
                 theme::divider(ui);
                 ui.label(theme::heading("Intel HEX", 17.0));
