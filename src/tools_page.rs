@@ -631,6 +631,7 @@ impl Tools {
             ui.add_sized(
                 [ui.available_width(), 30.0],
                 egui::TextEdit::singleline(&mut self.sync_folder)
+                    .vertical_align(egui::Align::Center)
                     .hint_text(tr!("Путь к облачной папке")),
             );
             let selected = selected.filter(|device| profiles::supported(device));
@@ -733,6 +734,7 @@ impl Tools {
                     ui.add_sized(
                         [width, 32.0],
                         egui::TextEdit::singleline(&mut self.search)
+                            .vertical_align(egui::Align::Center)
                             .hint_text(tr!("Поиск по модели или версии")),
                     );
                     if ui
@@ -1915,7 +1917,9 @@ fn file_field(ui: &mut Ui, value: &mut String, hint: &str) {
         let width = (ui.available_width() - 184.0).max(90.0);
         ui.add_sized(
             [width, 30.0],
-            egui::TextEdit::singleline(value).hint_text(hint),
+            egui::TextEdit::singleline(value)
+                .vertical_align(egui::Align::Center)
+                .hint_text(hint),
         )
         .on_hover_text(tr!("Можно перетащить файл в окно"));
         if theme::action_compact(

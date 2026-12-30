@@ -846,22 +846,22 @@ fn device_row(
         );
     }
 
+    let title_font = FontId::new(13.5, theme::semibold());
+    let subtitle_font = FontId::proportional(12.0);
+    let height = ui
+        .fonts_mut(|fonts| fonts.row_height(&title_font) + fonts.row_height(&subtitle_font))
+        + 2.0;
     let label_bounds = Rect::from_min_max(
-        rect.min + egui::vec2(60.0, 12.0),
-        rect.max - egui::vec2(12.0, 8.0),
+        rect.left_center() + egui::vec2(60.0, -height * 0.5),
+        rect.right_center() + egui::vec2(if dirty { -20.0 } else { -10.0 }, height * 0.5 + 1.0),
     );
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(label_bounds));
     row.set_clip_rect(label_bounds);
     row.spacing_mut().item_spacing.y = 2.0;
     row.add(
-        egui::Label::new(
-            RichText::new(name)
-                .size(13.5)
-                .family(theme::semibold())
-                .color(TEXT),
-        )
-        .truncate()
-        .selectable(false),
+        egui::Label::new(RichText::new(name).font(title_font).color(TEXT))
+            .truncate()
+            .selectable(false),
     );
     let subtitle = if dirty {
         tr!("Есть несохранённые изменения")
@@ -875,7 +875,7 @@ fn device_row(
         device.kind.label()
     };
     row.add(
-        egui::Label::new(RichText::new(subtitle).size(12.0).color(if dirty {
+        egui::Label::new(RichText::new(subtitle).font(subtitle_font).color(if dirty {
             WARN
         } else {
             TEXT_SECONDARY

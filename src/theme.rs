@@ -850,8 +850,12 @@ pub fn setting_row(
         let available = ui.available_width();
         let left_width = (available * 0.44).clamp(130.0, 260.0);
         ui.allocate_ui_with_layout(
-            egui::vec2(left_width, 28.0),
-            Layout::top_down(Align::LEFT),
+            egui::vec2(left_width, 32.0),
+            if hint.is_some() {
+                Layout::top_down(Align::LEFT)
+            } else {
+                Layout::left_to_right(Align::Center)
+            },
             |ui| {
                 ui.set_min_width(left_width);
                 ui.add(egui::Label::new(RichText::new(label).size(14.0).color(TEXT)).wrap());
